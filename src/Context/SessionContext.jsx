@@ -40,6 +40,7 @@ import {
     ACCESS_TOKEN_TTL_MS,
     loadValidSession,
     clearSession,
+    clearRedirectTarget,
     invalidateSession,
     getSessionMetadata,
     readSession
@@ -136,6 +137,10 @@ export const SessionProvider = ({ children }) => {
     // Wylogowanie — czyści sesję i robi pełny reload na czysty URL
     const logout = useCallback(() => {
         clearSession();
+        // Karta nie zostawia śladu poprzedniego użytkownika: cel
+        // przekierowania logowania żyje w sessionStorage i przeżyłby
+        // wylogowanie, gdyby nie usunąć go jawnie.
+        clearRedirectTarget();
         setSession(null);
         setSessionMetadata(null);
         setTimeLeft(null);

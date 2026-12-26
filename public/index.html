@@ -49,8 +49,10 @@
   <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
   <!-- Ably Pub/Sub v3 (CDN build) — gotowy plik, omija kompilację Babel w CRA.
        Bez defer: window.AblyPubSub musi istnieć zanim React się zamontuje.
-       Nonce zgodne z CSP header (script-src 'nonce-enBrLWNzcC1ub25jZS0yMDI0'). -->
-  <script src="%PUBLIC_URL%/vendor/ably.min.js" nonce="enBrLWNzcC1ub25jZS0yMDI0"></script>
+       Bez atrybutu nonce: CSP ma script-src 'self', a ten skrypt jest tego
+       samego origin, więc 'self' go wystarcza. (Nonce i tak obowiązuje tylko
+       skrypty inline — na <script src=...> był atrapą.) -->
+  <script src="%PUBLIC_URL%/vendor/ably.min.js"></script>
     <!--
       Notice the use of %PUBLIC_URL% in the tags above.
       It will be replaced with the URL of the `public` folder during the build.

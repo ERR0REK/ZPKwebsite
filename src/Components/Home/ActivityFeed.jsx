@@ -182,10 +182,17 @@ export const ActivityFeed = () => {
       ['zpk-war-status', (msg) => {
         const d = msg.data || {};
         if (!d.name) return;
+        // Serwer rozróżnia akcje (war-store.js:49), więc odbiorca musi je
+        // respectować — wcześniej ten handler wklejał zawsze "nowy raport",
+        // czyli usunięcie raportu wyglądało na stronie głównej jak dodanie.
         setItems((prev) => [{
           id: `war-live-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           type: 'war',
-          title: t('home.feed.warReport', 'RAPORT WOJENNY'),
+          title: d.action === 'removed'
+            ? t('home.feed.warRemoved', 'RAPORT WOJENNY USUNIĘTY')
+            : d.action === 'updated'
+            ? t('home.feed.warUpdated', 'RAPORT WOJENNY ZAKTUALIZOWANY')
+            : t('home.feed.warReport', 'RAPORT WOJENNY'),
           message: d.name,
           timestamp: Date.now()
         }, ...prev].slice(0, MAX_ITEMS));

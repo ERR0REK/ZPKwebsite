@@ -1208,6 +1208,384 @@
   color: #fff;
 }
 
+.warlogs-admin-item-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.warlogs-admin-edit-btn {
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  color: var(--ZPK-gold);
+  padding: 6px 10px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.warlogs-admin-edit-btn:hover {
+  background: var(--ZPK-gold);
+  color: #000;
+}
+
+.warlogs-admin-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--text-dim);
+  padding: 10px 24px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.warlogs-admin-cancel:hover {
+  border-color: #fff;
+  color: #fff;
+}
+
+.warlogs-admin-json {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.warlogs-admin-json-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+}
+
+.warlogs-admin-copy {
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  color: var(--ZPK-gold);
+  padding: 5px 12px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+
+.warlogs-admin-copy:hover {
+  background: var(--ZPK-gold);
+  color: #000;
+}
+
+.warlogs-admin-json-code {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 260px;
+  overflow: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: #e8edf5;
+  white-space: pre;
+}
+
+/* --- Statystyki frakcji + bilans z przeciwnikiem --- */
+.warlogs-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin: 16px 0 6px;
+}
+
+.warlogs-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 88px;
+  padding: 8px 14px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.warlogs-stat-value {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 1.1rem;
+  color: #fff;
+}
+
+.warlogs-stat-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+}
+
+.warlogs-stat-wins .warlogs-stat-value {
+  color: var(--ZPK-gold);
+}
+
+.warlogs-stat-losses .warlogs-stat-value {
+  color: var(--ZPK-red);
+}
+
+.warlogs-opponent-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 10px auto 0;
+  padding: 8px 14px;
+  max-width: 720px;
+  background: rgba(251, 191, 36, 0.06);
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.5px;
+  color: #e8edf5;
+}
+
+.warlogs-opponent-clear {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--text-dim);
+  padding: 4px 10px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.warlogs-opponent-clear:hover {
+  border-color: #fff;
+  color: #fff;
+}
+
+.card-opponent-link {
+  cursor: pointer;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.25);
+}
+
+.card-opponent-link:hover {
+  border-bottom-color: var(--ZPK-gold);
+  color: var(--ZPK-gold);
+}
+
+/* --- Ranking graczy KD --- */
+.warlogs-ranking {
+  margin: 12px 0 4px;
+  text-align: center;
+}
+
+.warlogs-ranking-toggle {
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  color: var(--ZPK-gold);
+  padding: 8px 18px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.72rem;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.warlogs-ranking-toggle:hover {
+  background: var(--ZPK-gold);
+  color: #000;
+}
+
+.warlogs-ranking-table {
+  margin: 10px auto 0;
+  max-width: 640px;
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.warlogs-ranking-row {
+  display: grid;
+  grid-template-columns: 36px 1fr 70px 70px 80px 70px;
+  gap: 6px;
+  padding: 7px 12px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.78rem;
+  color: #e8edf5;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.warlogs-ranking-row:last-child {
+  border-bottom: none;
+}
+
+.warlogs-ranking-head {
+  font-size: 0.62rem;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.warlogs-ranking-name {
+  color: var(--ZPK-gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- Upload zdjęcia w formularzu raportu --- */
+.warlogs-img-upload {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.warlogs-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  color: var(--ZPK-gold);
+  padding: 6px 12px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.warlogs-upload-btn:hover {
+  background: var(--ZPK-gold);
+  color: #000;
+}
+
+.warlogs-upload-btn input[type="file"] {
+  display: none;
+}
+
+.warlogs-upload-hint {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--text-dim);
+}
+
+.warlogs-upload-error {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.68rem;
+  color: #f87171;
+}
+
+/* --- Przełącznik widoku + tabela raportów --- */
+.warlogs-view-toggle {
+  display: flex;
+  gap: 4px;
+  margin-left: 10px;
+}
+
+.warlogs-view-btn {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--text-dim);
+  padding: 7px 12px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.warlogs-view-btn:hover {
+  border-color: var(--ZPK-gold);
+  color: var(--ZPK-gold);
+}
+
+.warlogs-view-btn.active {
+  background: rgba(251, 191, 36, 0.12);
+  border-color: var(--ZPK-gold);
+  color: var(--ZPK-gold);
+}
+
+.warlogs-table-wrap {
+  margin: 18px auto 0;
+  max-width: 980px;
+  overflow-x: auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.warlogs-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+}
+
+.warlogs-table th {
+  text-align: left;
+  padding: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.warlogs-sort-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  padding: 10px 12px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.62rem;
+  letter-spacing: 1px;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.warlogs-sort-btn:hover {
+  color: var(--ZPK-gold);
+}
+
+.warlogs-table td {
+  padding: 9px 12px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.78rem;
+  color: #e8edf5;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.warlogs-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.warlogs-table-row {
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.warlogs-table-row:hover {
+  background: rgba(251, 191, 36, 0.05);
+}
+
+.warlogs-table-result.win {
+  color: var(--ZPK-gold);
+}
+
+.warlogs-table-result.loss {
+  color: var(--ZPK-red);
+}
+
+.warlogs-table-result.draw {
+  color: #9ca3af;
+}
+
 .warlogs-admin-empty {
   text-align: center;
   padding: 20px;

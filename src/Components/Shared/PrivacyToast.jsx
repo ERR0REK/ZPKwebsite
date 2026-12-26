@@ -17,13 +17,22 @@ const PrivacyToast = () => {
             if (!sessionStorage.getItem(STORAGE_KEY)) {
                 setVisible(true);
                 sessionStorage.setItem(STORAGE_KEY, '1');
-                const timer = setTimeout(() => setVisible(false), 6000);
-                return () => clearTimeout(timer);
             }
         } catch (e) {
             /* ignore */
         }
     }, []);
+
+    // Timer osobno i zależny od `visible`: w StrictMode (dev) pierwszy
+    // cleanup kasował timer pierwszego montowania, a drugi przebieg effectu
+    // widział już klucz w sessionStorage i nie zakładał nowego — toast
+    // zostawał na ekranie na zawsze. Drugi effect zakłada timer za każdym
+    // razem, gdy toast się pokaże.
+    useEffect(() => {
+        if (!visible) return undefined;
+        const timer = setTimeout(() => setVisible(false), 6000);
+        return () => clearTimeout(timer);
+    }, [visible]);
 
     return (
         <AnimatePresence>

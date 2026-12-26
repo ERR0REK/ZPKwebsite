@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { onImageError } from '../../utils/evidence';
 import './WarLogs.css';
 
-const WarLogCard = ({ log, onClick, delay }) => {
+const WarLogCard = ({ log, onClick, delay, onOpponentClick }) => {
     const { t } = useTranslation();
 
     const resultClass =
@@ -37,7 +37,29 @@ const WarLogCard = ({ log, onClick, delay }) => {
                 </div>
 
                 <h3 className="card-title">
-                    {t('warLogs.labels.warWith', { opponent: log.opponent })}
+                    {onOpponentClick ? (
+                        <span
+                            className="card-opponent-link"
+                            role="button"
+                            tabIndex={0}
+                            title={t('warLogs.opponentRecordHint', 'Pokaż bilans z tym przeciwnikiem')}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onOpponentClick(log.opponent);
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    onOpponentClick(log.opponent);
+                                }
+                            }}
+                        >
+                            {t('warLogs.labels.warWith', { opponent: log.opponent })}
+                        </span>
+                    ) : (
+                        t('warLogs.labels.warWith', { opponent: log.opponent })
+                    )}
                 </h3>
 
                 <div className="card-data-preview">

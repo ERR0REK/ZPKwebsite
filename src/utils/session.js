@@ -12,6 +12,7 @@
  *   ACCESS_TOKEN_TTL_MS    — domyślny czas życia access tokenu (15 min, fallback)
  *   saveSession(data)      — zapis sesji (access token + metadata + expires_in)
  *   clearSession()         — usunięcie sesji
+ *   clearRedirectTarget()  — usunięcie celu przekierowania logowania
  *   readSession()          — luźny odczyt: co fizycznie siedzi w storage
  *   loadValidSession()     — odczyt + walidacja (user_id + TTL); sesja
  *                          przeterminowana/niepełna jest czyszczona → null
@@ -46,6 +47,23 @@ export const clearSession = () => {
   try {
     localStorage.removeItem(SESSION_KEY);
     localStorage.removeItem('zpk_discord_user_id');
+  } catch (e) {
+    /* ignore */
+  }
+};
+
+// Cel przekierowania po zalogowaniu — zapisywany przez AuthGuard/DevGuard
+// przed wyrzuceniem gościa na LoginPage, czytany i sprzątany przez
+// DiscordCallback.Żyje w sessionStorage (per karta, nie per sesja).
+export const REDIRECT_TARGET_KEY = 'ZPK_redirect_target';
+
+// Sprząta cel przekierowania — wywoływane przy jawnym logout(), żeby karta
+// nie zostawiała po poprzednim użytkowniku stanu z jego kolejki do logowania.
+// Świadomie NIE część clearSession(): auto-logout po wygaśnięciu TTL nie
+// powinien kasować celu, którego użytkownik nadal próbuje osiągnąć.
+export const clearRedirectTarget = () => {
+  try {
+    sessionStorage.removeItem(REDIRECT_TARGET_KEY);
   } catch (e) {
     /* ignore */
   }

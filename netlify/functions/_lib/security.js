@@ -17,8 +17,12 @@ const { getStore } = require("@netlify/blobs");
 // Domena, na której działa funkcja (z nagłówka Host) + allowlista origins.
 // Origin "*" jest zabroniony — obca strona nie może wywołać naszych funkcji.
 const ALLOWED_ORIGINS = [
-  "https://zpk.netlify.app",
   "https://dev-zpkwebsite.netlify.app",
+  // Produkcja (gałąź `official`). Był tu tylko wariant dev — dopóki frontend
+  // i funkcje żyją na jednej domenie, CORS i tak nie jest wymuszany
+  // (same-origin), więc brak tej pozycji był niewidoczny. Wyszedłby na jaw
+  // dopiero przy preview deployu lub u dowolnego klienta cross-origin.
+  "https://official-zpkwebsite.netlify.app",
   "http://localhost:3000",
   "http://localhost:3001",
   "http://localhost:3002",
@@ -54,12 +58,36 @@ function corsHeaders(event) {
 const RATE_WINDOW_MS = 60 * 1000; // okno 60 s
 const rateBuckets = new Map(); // ip -> { count, windowStart }
 
+// Klucz kubełka wywodzi się z nagłówka X-Forwarded-For, a więc w części
+// steruje nim klient — każda nowa wartość to nowy wpis w mapie, której
+// dotąd nikt nie sprzątał. Przy limitach 15-60 żąd./min jedna ciepła
+// instancja potrafiła to rozdmuchać do wyczerpania pamięci. Miótacz
+// usuwa wygasłe kubełki raz na okno; twardy sufit chroni pamięć, gdyby
+// mapa mimo to rosła szybciej, niż zdążała wygasać.
+const MAX_RATE_BUCKETS = 10000;
+let lastSweepAt = 0;
+
+function sweepRateBuckets(now) {
+  if (now - lastSweepAt < RATE_WINDOW_MS) return;
+  lastSweepAt = now;
+  for (const [key, bucket] of rateBuckets) {
+    if (now - bucket.windowStart > RATE_WINDOW_MS) rateBuckets.delete(key);
+  }
+  if (rateBuckets.size > MAX_RATE_BUCKETS) {
+    console.warn(
+      `rateLimit: mapa ma ${rateBuckets.size} kubełków (sufit ${MAX_RATE_BUCKETS}) — reset liczników`
+    );
+    rateBuckets.clear();
+  }
+}
+
 // Zwraca { allowed: true } albo { allowed: false, retryAfterSec }
 function rateLimit(event, maxRequestsPerMinute = 60) {
   const ip = (event && event.headers && (event.headers["x-forwarded-for"] || ""))
     .split(",")[0]
     .trim() || "unknown";
   const now = Date.now();
+  sweepRateBuckets(now);
   const bucket = rateBuckets.get(ip) || { count: 0, windowStart: now };
 
   if (now - bucket.windowStart > RATE_WINDOW_MS) {
@@ -93,15 +121,20 @@ function bodyTooLarge(event, maxBytes = MAX_BODY_BYTES) {
 // ============================================================
 
 const AUDIT_STORE = "zpk-audit";
-const AUDIT_KEY = "actions";
+const AUDIT_PREFIX = "actions/";
 const AUDIT_LIMIT = 100; // trzymamy ostatnie 100 akcji
 
 // adminInfo: { id, username } (z verifyAdmin)
+//
+// Zapis jest APPEND-ONLY (jedna akcja = jeden klucz), a nie read-modify-write
+// na jednym kluczu. Blobs nie ma kontroli współbieżności — dwa równoległe
+// `audit()` czytałyby tę samą historię i jedno cicho nadpisało drugie, więc
+// wpisy gubiłyby się bez śladu. Przy unikalnych kluczach zapis nie zależy od
+// tego, co leżało w store w tej samej chwili. (Reguła domowa Netlify: nie
+// budować liczników ani read-modify-write na kluczu bloba.)
 async function audit(action, detail, adminInfo = {}) {
   try {
     const store = getStore({ name: AUDIT_STORE, consistency: "strong" });
-    const existing = await store.get(AUDIT_KEY, { type: "json", consistency: "strong" });
-    const history = Array.isArray(existing) ? existing : [];
     const entry = {
       at: new Date().toISOString(),
       action,
@@ -109,11 +142,32 @@ async function audit(action, detail, adminInfo = {}) {
       admin_id: adminInfo.id || "unknown",
       admin_username: adminInfo.username || "unknown",
     };
-    await store.setJSON(AUDIT_KEY, [entry, ...history].slice(0, AUDIT_LIMIT));
+    // Klucze sortują się chronologicznie: base36 z epoch ma stałą długość.
+    // Sufitet rozstrzyga dwie akcje z tej samej milisekundy — to nie jest
+    // liczba security-sensitive, tylko rozstrzygnięcie kolizji kluczy.
+    const key =
+      AUDIT_PREFIX +
+      Date.now().toString(36) +
+      "-" +
+      Math.random().toString(36).slice(2, 8);
+    await store.setJSON(key, entry);
+    await pruneAudit(store);
   } catch (err) {
     // Audit to bonus — nie może wywalić głównej akcji.
     console.warn("audit log skipped:", err.message);
   }
+}
+
+// Przycina log do AUDIT_LIMIT, kasując najstarsze. Leniwe: wołane po zapisie,
+// więc koszt amortyzuje się przy każdej akcji admina. Pominięty cleanup nie
+// gubi wpisów — zostawia tylko log dłuższy niż trzeba.
+async function pruneAudit(store) {
+  const { blobs } = await store.list({ prefix: AUDIT_PREFIX });
+  if (blobs.length <= AUDIT_LIMIT) return;
+  const stale = blobs
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .slice(0, blobs.length - AUDIT_LIMIT);
+  await Promise.all(stale.map((b) => store.delete(b.key)));
 }
 
 // ============================================================

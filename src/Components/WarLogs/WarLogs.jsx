@@ -25,6 +25,99 @@ const WAR_NORMALIZE_FN = (res) => (Array.isArray(res.logs) ? res.logs : []);
 // via.placeholder.com już nie istnieje (dead link) — własny baner zastępczy
 const WAR_BANNER_FALLBACK = "https://placehold.co/1200x600/0b0b0b/fbbf24/png?text=ZPK+War+Report";
 
+// Pusty formularz w jednym miejscu — stan początkowy, reset po zapisie
+// i anulowanie edycji.
+const emptyForm = () => ({
+  opponent: "",
+  date: new Date().toISOString().slice(0, 10),
+  result: "WIN",
+  reason: "",
+  duration: "",
+  members: "",
+  mvp: "",
+  img: "",
+  videoUrl: "",
+  enemyKD: "",
+  memberKD: "",
+});
+
+// KD z zapisanego raportu → tekst w formacie, który parsuje parseKD
+// (nick|kills|deaths w linii).
+const kdToText = (kd) =>
+  Array.isArray(kd) ? kd.map((p) => `${p.name}|${p.kills}|${p.deaths}`).join("\n") : "";
+
+// ═══════════════════════════════════════════════════════════
+// Statystyki liczone z istniejących raportów (bez zmian serwera)
+// ═══════════════════════════════════════════════════════════
+const isWinResult = (result) => result === "WIN" || result === "EASY_WIN";
+
+// Kolejność wyników przy sortowaniu kolumny WYNIK (wygrane na górze przy asc).
+const RESULT_RANK = { WIN: 0, EASY_WIN: 1, DRAW: 2, LOSS: 3 };
+
+const sameOpponent = (a, b) =>
+  String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+
+// W/L/D i skuteczność (wygrane / wszystkie wojny, w %).
+const tallyLogs = (list) => {
+  const wins = list.filter((l) => isWinResult(l.result)).length;
+  const losses = list.filter((l) => l.result === "LOSS").length;
+  const draws = list.filter((l) => l.result === "DRAW").length;
+  const total = list.length;
+  return {
+    wins,
+    losses,
+    draws,
+    total,
+    winRate: total ? Math.round((wins / total) * 100) : 0,
+  };
+};
+
+// Ranking graczy z KD członków (memberKD) ze wszystkich raportów.
+// Nick porównywany bez wielkości liter; sortowanie: K/D, potem kille, potem nick.
+const computePlayerRanking = (logs) => {
+  const players = new Map();
+  for (const log of logs) {
+    if (!Array.isArray(log.memberKD)) continue;
+    const seenInThisWar = new Set();
+    for (const p of log.memberKD) {
+      if (!p || !p.name) continue;
+      const key = String(p.name).trim().toLowerCase();
+      if (!key) continue;
+      if (!players.has(key)) {
+        players.set(key, { name: String(p.name).trim(), wars: 0, kills: 0, deaths: 0 });
+      }
+      const row = players.get(key);
+      if (!seenInThisWar.has(key)) {
+        row.wars += 1;
+        seenInThisWar.add(key);
+      }
+      row.kills += Number(p.kills) || 0;
+      row.deaths += Number(p.deaths) || 0;
+    }
+  }
+  return [...players.values()]
+    .map((r) => ({ ...r, kd: r.kills / Math.max(1, r.deaths) }))
+    .sort((a, b) => b.kd - a.kd || b.kills - a.kills || a.name.localeCompare(b.name));
+};
+
+// Aktualna seria z rzędu — lista posortowana od najnowszego raportu.
+// Remis albo brak wyniku przerywa serię.
+const computeStreak = (sortedLogs) => {
+  let streak = null;
+  for (const log of sortedLogs) {
+    const kind = isWinResult(log.result)
+      ? "W"
+      : log.result === "LOSS"
+      ? "P"
+      : null;
+    if (!kind) break;
+    if (!streak) streak = { kind, count: 1 };
+    else if (streak.kind === kind) streak.count += 1;
+    else break;
+  }
+  return streak;
+};
+
 
 
 const WarLogs = () => {
@@ -35,25 +128,26 @@ const WarLogs = () => {
   const [resultFilter, setResultFilter] = useState("ALL");
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [adminTab, setAdminTab] = useState("add"); // add | list
-  const [form, setForm] = useState({
-    opponent: "",
-    date: new Date().toISOString().slice(0, 10),
-    result: "WIN",
-    reason: "",
-    duration: "",
-    members: "",
-    mvp: "",
-    img: "",
-    videoUrl: "",
-    enemyKD: "",
-    memberKD: "",
-  });
+  const [form, setForm] = useState(emptyForm);
   const [adminMessage, setAdminMessage] = useState("");
+  // id raportu w trakcie edycji; null = formularz dodaje nowy raport
+  const [editingId, setEditingId] = useState(null);
+  // Ostatnio zapisany raport — panel pokazuje z niego JSON do skopiowania.
+  const [lastSavedLog, setLastSavedLog] = useState(null);
+  // Przeciwnik wybrany kliknięciem w nazwę na karcie (null = wszyscy).
+  const [opponentFilter, setOpponentFilter] = useState(null);
+  const [showRanking, setShowRanking] = useState(false);
+  // Widok listy: karty (domyślnie) albo tabela z sortowaniem kolumn.
+  const [viewMode, setViewMode] = useState("cards");
+  const [sortKey, setSortKey] = useState("date");
+  const [sortDir, setSortDir] = useState("desc");
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState("");
 
   const isAdmin = session?.is_admin === true;
 
   // ☁️ useCloudStore — fetch z chmury, fallback na seed, realtime (Ably)
-  const { data: cloudLogs, cloudReady, refresh: refreshCloud } = useCloudStore({
+  const { data: cloudLogs, cloudReady, refresh: refreshCloud, error: cloudError } = useCloudStore({
     endpoint: "/api/war-store",
     channel: "zpk-war-status",
     seedData: WAR_SEED_LOGS,
@@ -77,36 +171,76 @@ const WarLogs = () => {
   // ═══════════════════════════════════════════════════════════
   const sortedLogs = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return [...logs]
-      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))
-      .filter((log) => {
-        if (
-          resultFilter !== "ALL" &&
-          (log.result || "").toUpperCase() !== resultFilter
-        ) {
-          return false;
-        }
-        if (!q) return true;
-        const haystack = [
-          log.opponent,
-          log.reason,
-          log.duration,
-          log.mvp,
-          log.members,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        return haystack.includes(q);
-      });
-  }, [logs, searchTerm, resultFilter]);
+    const filtered = logs.filter((log) => {
+      if (opponentFilter && !sameOpponent(log.opponent, opponentFilter)) {
+        return false;
+      }
+      if (
+        resultFilter !== "ALL" &&
+        (log.result || "").toUpperCase() !== resultFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = [
+        log.opponent,
+        log.reason,
+        log.duration,
+        log.mvp,
+        log.members,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+    const dir = sortDir === "asc" ? 1 : -1;
+    return filtered.sort((a, b) => {
+      if (sortKey === "date") {
+        return String(a.date || "").localeCompare(String(b.date || "")) * dir;
+      }
+      if (sortKey === "result") {
+        return ((RESULT_RANK[a.result] ?? 9) - (RESULT_RANK[b.result] ?? 9)) * dir;
+      }
+      return String(a[sortKey] || "").localeCompare(String(b[sortKey] || ""), undefined, {
+        sensitivity: "base",
+      }) * dir;
+    });
+  }, [logs, searchTerm, resultFilter, opponentFilter, sortKey, sortDir]);
+
+  const toggleSort = (key) => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir(key === "date" ? "desc" : "asc");
+    }
+  };
+  const sortArrow = (key) => (sortKey === key ? (sortDir === "asc" ? " ▲" : " ▼") : "");
+
+  const stats = useMemo(() => tallyLogs(logs), [logs]);
+  const streak = useMemo(() => computeStreak(logs), [logs]);
+  const opponentStats = useMemo(
+    () =>
+      opponentFilter
+        ? tallyLogs(logs.filter((l) => sameOpponent(l.opponent, opponentFilter)))
+        : null,
+    [logs, opponentFilter]
+  );
+  const ranking = useMemo(() => computePlayerRanking(logs), [logs]);
 
   // ═══════════════════════════════════════════════════════════
   // 4. Admin — dodawanie raportu
   // ═══════════════════════════════════════════════════════════
   const handleAddLog = async (e) => {
     e.preventDefault();
-    if (!form.opponent.trim()) return;
+    const isEdit = editingId != null;
+    if (!form.opponent.trim()) {
+      // Cichy return tutaj był mylący: admin klikał "dodaj" i nie dostawał
+      // żadnego znaku, że formularz odrzucił zgłoszenie.
+      setAdminMessage("❌ Podaj przeciwnika — to pole jest wymagane");
+      return;
+    }
     setAdminMessage("");
 
     // Parse KD fields from form (supports JSON array or pipe-separated lines)
@@ -155,6 +289,8 @@ const WarLogs = () => {
       videoUrl: form.videoUrl.trim(),
       enemyKD: parseKD(form.enemyKD),
       memberKD: parseKD(form.memberKD),
+      // Edycja zapisuje pod tym samym id — serwer robi upsert (war-store.js)
+      ...(isEdit ? { id: editingId } : {}),
     };
 
     // CROSS-PLATFORM: link obrazka z Discorda wygasa po ~24h — przenieś go
@@ -182,20 +318,14 @@ const WarLogs = () => {
         const data = await res.json();
         if (res.ok && data && data.ok) {
           refreshCloud();
-          setAdminMessage("✅ Raport dodany do chmury");
-          setForm({
-            opponent: "",
-            date: new Date().toISOString().slice(0, 10),
-            result: "WIN",
-            reason: "",
-            duration: "",
-            members: "",
-            mvp: "",
-            img: "",
-            videoUrl: "",
-            enemyKD: "",
-            memberKD: "",
-          });
+          setAdminMessage(
+            isEdit
+              ? "✅ Raport zaktualizowany w chmurze"
+              : "✅ Raport dodany do chmury"
+          );
+          setForm(emptyForm());
+          setEditingId(null);
+          setLastSavedLog(data.log || newLog);
         } else {
           setAdminMessage(`❌ ${data.error || "Błąd zapisu"}`);
         }
@@ -204,23 +334,52 @@ const WarLogs = () => {
       }
     } else {
       // Tryb lokalny
-      newLog.id = Date.now();
-      setLogs((prev) => [newLog, ...prev]);
-      setAdminMessage("✅ Raport dodany (lokalnie)");
-      setForm({
-        opponent: "",
-        date: new Date().toISOString().slice(0, 10),
-        result: "WIN",
-        reason: "",
-        duration: "",
-        members: "",
-        mvp: "",
-        img: "",
-        videoUrl: "",
-        enemyKD: "",
-        memberKD: "",
-      });
+      if (isEdit) {
+        newLog.id = editingId;
+        setLogs((prev) =>
+          prev.map((l) => (String(l.id) === String(editingId) ? newLog : l))
+        );
+        setAdminMessage("⚠️ Brak chmury — zmiany zapisano TYLKO lokalnie i znikną po odświeżeniu strony");
+      } else {
+        newLog.id = Date.now();
+        setLogs((prev) => [newLog, ...prev]);
+        // Bez chmury ten wpis żyje tylko w tej karcie. "✅" tutaj obiecywało
+        // trwałość, której nie było — raport znikął po odświeżeniu bez śladu.
+        setAdminMessage("⚠️ Brak chmury — raport zapamiętano TYLKO lokalnie i zniknie po odświeżeniu strony");
+      }
+      setForm(emptyForm());
+      setEditingId(null);
+      setLastSavedLog(newLog);
     }
+  };
+
+  // Admin — edycja raportu: formularz dostaje dane raportu, a zapis idzie
+  // pod tym samym id (serwer robi upsert).
+  const startEditLog = (log) => {
+    setForm({
+      opponent: log.opponent || "",
+      date: log.date || new Date().toISOString().slice(0, 10),
+      result: log.result || "WIN",
+      reason: log.reason || "",
+      duration: log.duration || "",
+      members: log.members || "",
+      mvp: log.mvp || "",
+      img: log.img || "",
+      videoUrl: log.videoUrl || "",
+      enemyKD: kdToText(log.enemyKD),
+      memberKD: kdToText(log.memberKD),
+    });
+    setEditingId(log.id);
+    setAdminTab("add");
+    setAdminMessage("");
+    setLastSavedLog(null);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setAdminMessage("");
+    setForm(emptyForm());
+    setLastSavedLog(null);
   };
 
   // ═══════════════════════════════════════════════════════════
@@ -251,7 +410,62 @@ const WarLogs = () => {
       }
     } else {
       setLogs((prev) => prev.filter((l) => String(l.id) !== String(logId)));
-      setAdminMessage("✅ Raport usunięty (lokalnie)");
+      setAdminMessage("⚠️ Brak chmury — usunięto TYLKO lokalnie, w chmurze raport nadal istnieje");
+    }
+  };
+
+  // Upload zrzutu ekranu (plik albo wklejenie ze schowka) do Catbox przez
+  // /api/upload-evidence — ten sam endpoint co dowody w KOS.
+  const uploadImageFile = async (file) => {
+    if (!file) return;
+    setImageUploading(true);
+    setImageUploadError("");
+    try {
+      const reader = new FileReader();
+      const base64 = await new Promise((resolve, reject) => {
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const res = await fetch("/api/upload-evidence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          access_token: session?.access_token,
+          filename: file.name || "warlog.png",
+          file_base64: base64,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok || !data.url) {
+        throw new Error((data && data.error) || "UPLOAD_FAILED");
+      }
+      setForm((f) => ({ ...f, img: data.url }));
+    } catch (err) {
+      setImageUploadError(err.message || "UPLOAD_FAILED");
+    } finally {
+      setImageUploading(false);
+    }
+  };
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) uploadImageFile(file);
+    e.target.value = ""; // pozwala wybrać ten sam plik drugi raz
+  };
+
+  // „Kopiuj obraz” na Discordzie wkłada do schowka same piksele — Ctrl+V
+  // w polu URL OBRAZKA wrzuca je na Catbox i wpisuje link.
+  const handleImagePaste = (e) => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.kind === "file" && it.type && it.type.startsWith("image/")) {
+        e.preventDefault();
+        uploadImageFile(it.getAsFile());
+        break;
+      }
     }
   };
 
@@ -303,21 +517,119 @@ const WarLogs = () => {
                 CLOUD SYNC: ACTIVE
               </span>
             )}
+            {/* Pierwszy fetch jeszcze się nie ended — bez tej plakietki strona
+                przez chwilę twierdzi, że jest pusta ("COMING SOON"). */}
+            {cloudReady === null && (
+              <span style={{
+                fontFamily: "'Share Tech Mono', monospace",
+                fontSize: "0.65rem",
+                letterSpacing: "1px",
+                color: "#9ca3af",
+                border: "1px solid rgba(156,163,175,0.3)",
+                padding: "3px 10px",
+              }}>
+                <Cloud size={10} style={{ marginRight: "4px", verticalAlign: "middle" }} />
+                ŁADOWANIE…
+              </span>
+            )}
+            {/* Nieudany GET to nie to samo co tryb lokalny: w LOCAL MODE dane
+                są z seeda i da się pracować, a przy błędzie każdy zapis
+                admina trafi tylko do stanu tej karty. Rozróżnia je `error`. */}
             {cloudReady === false && (
               <span style={{
                 fontFamily: "'Share Tech Mono', monospace",
                 fontSize: "0.65rem",
                 letterSpacing: "1px",
-                color: "#f59e0b",
-                border: "1px solid rgba(245,158,11,0.3)",
+                color: cloudError ? "#f87171" : "#f59e0b",
+                border: `1px solid ${cloudError ? "rgba(248,113,113,0.3)" : "rgba(245,158,11,0.3)"}`,
                 padding: "3px 10px",
               }}>
                 <CloudOff size={10} style={{ marginRight: "4px", verticalAlign: "middle" }} />
-                LOCAL MODE
+                {cloudError ? "CLOUD ERROR" : "LOCAL MODE"}
               </span>
             )}
           </div>
         </header>
+
+        {logs.length > 0 && (
+          <div className="warlogs-stats">
+            <div className="warlogs-stat warlogs-stat-total">
+              <span className="warlogs-stat-value">{stats.total}</span>
+              <span className="warlogs-stat-label">WOJEN</span>
+            </div>
+            <div className="warlogs-stat warlogs-stat-wins">
+              <span className="warlogs-stat-value">{stats.wins}</span>
+              <span className="warlogs-stat-label">WYGRANE</span>
+            </div>
+            <div className="warlogs-stat warlogs-stat-losses">
+              <span className="warlogs-stat-value">{stats.losses}</span>
+              <span className="warlogs-stat-label">PRZEGRANE</span>
+            </div>
+            <div className="warlogs-stat warlogs-stat-draws">
+              <span className="warlogs-stat-value">{stats.draws}</span>
+              <span className="warlogs-stat-label">REMISY</span>
+            </div>
+            <div className="warlogs-stat warlogs-stat-rate">
+              <span className="warlogs-stat-value">{stats.winRate}%</span>
+              <span className="warlogs-stat-label">SKUTECZNOŚĆ</span>
+            </div>
+            <div className="warlogs-stat warlogs-stat-streak">
+              <span className="warlogs-stat-value">
+                {streak ? `${streak.count}${streak.kind}` : "—"}
+              </span>
+              <span className="warlogs-stat-label">SERIA</span>
+            </div>
+          </div>
+        )}
+
+        {opponentFilter && opponentStats && (
+          <div className="warlogs-opponent-bar">
+            <span className="warlogs-opponent-text">
+              BILANS Z: <strong>{opponentFilter}</strong> — {opponentStats.total}{" "}
+              wojen: {opponentStats.wins} W · {opponentStats.losses} P ·{" "}
+              {opponentStats.draws} R ({opponentStats.winRate}%)
+            </span>
+            <button
+              className="warlogs-opponent-clear"
+              onClick={() => setOpponentFilter(null)}
+            >
+              WYCZYŚĆ
+            </button>
+          </div>
+        )}
+
+        {ranking.length > 0 && (
+          <div className="warlogs-ranking">
+            <button
+              className="warlogs-ranking-toggle"
+              onClick={() => setShowRanking((v) => !v)}
+            >
+              {showRanking ? "UKRYJ RANKING GRACZY" : "RANKING GRACZY (KD)"}
+            </button>
+            {showRanking && (
+              <div className="warlogs-ranking-table">
+                <div className="warlogs-ranking-row warlogs-ranking-head">
+                  <span>#</span>
+                  <span>GRACZ</span>
+                  <span>WOJNY</span>
+                  <span>KILLE</span>
+                  <span>ŚMIERCI</span>
+                  <span>K/D</span>
+                </div>
+                {ranking.map((p, i) => (
+                  <div className="warlogs-ranking-row" key={p.name.toLowerCase()}>
+                    <span>{i + 1}</span>
+                    <span className="warlogs-ranking-name">{p.name}</span>
+                    <span>{p.wars}</span>
+                    <span>{p.kills}</span>
+                    <span>{p.deaths}</span>
+                    <span>{p.kd.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ═══ Admin Panel (wydzielony moduł) ═══ */}
         {isAdmin && (
@@ -332,6 +644,14 @@ const WarLogs = () => {
             adminMessage={adminMessage}
             logs={logs}
             resultOptions={RESULT_FILTERS}
+            editingId={editingId}
+            onEdit={startEditLog}
+            onCancelEdit={cancelEdit}
+            lastSavedLog={lastSavedLog}
+            onImageUpload={handleImageUpload}
+            onImagePaste={handleImagePaste}
+            imageUploading={imageUploading}
+            imageUploadError={imageUploadError}
             handleAddLog={handleAddLog}
             handleRemoveLog={handleRemoveLog}
           />
@@ -366,20 +686,97 @@ const WarLogs = () => {
               </button>
             ))}
           </div>
+          <div className="warlogs-view-toggle">
+            <button
+              className={`warlogs-view-btn ${viewMode === "cards" ? "active" : ""}`}
+              data-view="cards"
+              onClick={() => setViewMode("cards")}
+            >
+              KARTY
+            </button>
+            <button
+              className={`warlogs-view-btn ${viewMode === "table" ? "active" : ""}`}
+              data-view="table"
+              onClick={() => setViewMode("table")}
+            >
+              TABELA
+            </button>
+          </div>
         </div>
 
         {sortedLogs.length > 0 ? (
-          <div className="warlogs-grid">
-            {sortedLogs.map((log, index) => (
-              <WarLogCard
-                key={log.id || index}
-                log={log}
-                onClick={() => setSelectedLog(log)}
-                delay={index * 0.1}
-              />
-            ))}
-          </div>
-        ) : (
+          viewMode === "table" ? (
+            <div className="warlogs-table-wrap">
+              <table className="warlogs-table">
+                <thead>
+                  <tr>
+                    {[
+                      ["opponent", "PRZECIWNIK"],
+                      ["date", "DATA"],
+                      ["result", "WYNIK"],
+                      ["duration", "CZAS"],
+                      ["mvp", "MVP"],
+                    ].map(([key, label]) => (
+                      <th key={key}>
+                        <button
+                          className="warlogs-sort-btn"
+                          data-sort={key}
+                          onClick={() => toggleSort(key)}
+                        >
+                          {label}
+                          {sortArrow(key)}
+                        </button>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedLogs.map((log, index) => (
+                    <tr
+                      key={log.id || index}
+                      className="warlogs-table-row"
+                      onClick={() => setSelectedLog(log)}
+                    >
+                      <td>{log.opponent}</td>
+                      <td>{log.date}</td>
+                      <td
+                        className={`warlogs-table-result ${
+                          isWinResult(log.result)
+                            ? "win"
+                            : log.result === "LOSS"
+                            ? "loss"
+                            : log.result === "DRAW"
+                            ? "draw"
+                            : ""
+                        }`}
+                      >
+                        {t(`warLogs.results.${log.result}`, log.result || "")}
+                      </td>
+                      <td>{log.duration}</td>
+                      <td>{log.mvp}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="warlogs-grid">
+              {sortedLogs.map((log, index) => (
+                <WarLogCard
+                  key={log.id || index}
+                  log={log}
+                  onClick={() => setSelectedLog(log)}
+                  onOpponentClick={(name) =>
+                    setOpponentFilter((prev) =>
+                      sameOpponent(prev || "", name) ? null : name
+                    )
+                  }
+                  delay={index * 0.1}
+                />
+              ))}
+            </div>
+          )
+        ) : cloudReady !== null ? (
           <motion.div
             className="warlogs-empty-state"
             initial={{ opacity: 0, scale: 0.9 }}
@@ -403,7 +800,7 @@ const WarLogs = () => {
                 : ":: NO ACTIVE CONFLICTS DETECTED ::"}
             </p>
           </motion.div>
-        )}
+        ) : null}
       </motion.div>
 
       <AnimatePresence>

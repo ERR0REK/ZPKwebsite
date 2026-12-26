@@ -7,12 +7,15 @@ import { useTranslation } from 'react-i18next';
 import { loadValidSession } from '../../utils/session';
 import './Security.css';
 
-// ID admina z env (fallback jak w DiscordCallback — hardcoded tylko na wypadek
-// braku zmiennej). Stała na POZIOMIE MODUŁU — stabilna referencja, więc useEffect
+// ID admina zwolnionego z blokady klawiszy — wyłącznie z env, BEZ fallbacku.
+// Gdy zmiennej nie ma, nikt nie dostaje bypassu i blokada obowiązuje też
+// admina. To świadomy kierunek: zahardcodeowany ID w publicznym bundlu
+// oznaczał, że przy braku env jedno konkretne konto jest cichutko
+// uprzywilejowane, a każdy może je wyczytać z JS.
+// Stała na POZIOMIE MODUŁU — stabilna referencja, więc useEffect
 // z pustą tablicą zależności nie traktuje jej jako missing dependency (na
 // Netlify CI=true zamienia warningi eslinta w błędy builda).
-const AUTHORIZED_ADMIN_ID =
-  process.env.REACT_APP_SECURITY_ADMIN_ID || "687701665771814939";
+const AUTHORIZED_ADMIN_ID = process.env.REACT_APP_SECURITY_ADMIN_ID;
 
 const SecurityLayer = () => {
     const { t } = useTranslation();

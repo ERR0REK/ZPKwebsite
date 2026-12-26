@@ -26,8 +26,18 @@
 
 const { getStore } = require("@netlify/blobs");
 
-// Cache per storeName — każdy sklep ma swój cachedStore
+// Cache per storeName — TU lądują WYŁĄCZNIE udane resolution przez Blobs.
+// Magazyn awaryjny in-memory żyje w osobnej mapie (memoryFallbacks), żeby
+// jedna nieudana próba nie zakleszczała store'a na zawsze (objaw: zapisy
+// admina znikają po restarcie funkcji — szczegóły w resolveStore).
 const storeCache = new Map();
+
+// Magazyny awaryjne in-memory — jeden na storeName, ale NIE blokują
+// ponownej próby Blobs przy kolejnym żądaniu.
+const memoryFallbacks = new Map();
+
+// Ostatnia zaobserwowana awaria Blobs (dla /api/health).
+let lastFailure = null;
 
 // Klucz markera "store był już zasiany" — gwarantuje, że seed wejdzie
 // tylko raz (skasowane wpisy nie wracają).
@@ -140,14 +150,25 @@ async function resolveStore(event, storeName, key, seedData) {
   const cached = storeCache.get(storeName);
   if (cached) return cached;
 
+  // Awaryjny magazyn in-memory. ŚWIADOMIE nie trafia do storeCache:
+  // przy kolejnym żądaniu próbujemy Blobs jeszcze raz, więc chwilowa awaria
+  // (sieć, throttle, restart) nie przekuwa się w trwałą utratę zapisów.
+  // W obrębie jednej instancji funkcji i tak wracamy do tego samego
+  // magazynu, więc widok jest spójny.
   const toMemory = (reason) => {
-    console.warn(
-      `${storeName}: Netlify Blobs niedostępne — magazyn in-memory:`,
-      reason && reason.message ? reason.message : reason
-    );
-    const memStore = createInMemoryStore();
-    storeCache.set(storeName, memStore);
-    return memStore;
+    lastFailure = {
+      store: storeName,
+      reason: reason && reason.message ? String(reason.message).slice(0, 200) : String(reason),
+      at: new Date().toISOString(),
+    };
+    if (!memoryFallbacks.has(storeName)) {
+      console.warn(
+        `${storeName}: Netlify Blobs niedostępne — magazyn in-memory, ` +
+          `zapisy znikną po restarcie funkcji (${lastFailure.reason})`
+      );
+      memoryFallbacks.set(storeName, createInMemoryStore());
+    }
+    return memoryFallbacks.get(storeName);
   };
 
   // 1) Produkcja / dowolne środowisko z auto-kontekstem Blobs
@@ -290,18 +311,21 @@ async function readEntryStore(event, def) {
     }
   }
 
-  // 2. Odczyt kluczy pod prefiksem (store-level strong obejmuje list)
-  let keys = await listEntries(store, prefix);
-  console.log('[readEntryStore] keys after list:', keys);
-
-  // 3. Seed-once: wpisy startowe TYLKO przy pierwszym uruchomieniu (marker _meta/seeded).
+  // 2. Seed-once: wpisy startowe TYLKO przy pierwszym uruchomieniu (marker _meta/seeded).
   // Po pierwszej inicjalizacji seed NIE jest dodawany ponownie — dzięki temu
   // cele/raporty skasowane przez adminów NIE wracają po odświeżeniu.
+  //
+  // UWAGA na kolejność: seed MUSI zostać zapisany PRZED listowaniem kluczy.
+  // Wcześniej list() miało pierwszeństwo — na świeżym magazynie `keys` było
+  // puste, seed zapisywał się już po nim i PIERWSZE wołanie zwracało
+  // pustą listę (frontend masksował to fallbackiem na lokalny seed, ale
+  // każdy inny konsument API widział pusto).
   if (seed) {
-    const markerGet = await store.get(SEED_MARKER, { type: "json", consistency: "strong" });
+    // Sam getMetadata wystarczy, by wykryć istnienie markera — nie trzeba
+    // pobierać treści (o jedno zapytanie mniej) i nie ryzykujemy, że
+    // uszkodzony JSON wywiesi cały odczyt.
     const markerMeta = await store.getMetadata(SEED_MARKER, { consistency: "strong" });
-    const markerExists = markerGet || (markerMeta && markerMeta.etag);
-    if (!markerExists) {
+    if (!markerMeta || !markerMeta.etag) {
       const seedEntries = toEntries(seed);
       for (const e of seedEntries) {
         await writeEntry(store, e.key, e.data, { onlyIfNew: true });
@@ -309,6 +333,9 @@ async function readEntryStore(event, def) {
       await writeEntry(store, SEED_MARKER, { at: new Date().toISOString() }, { onlyIfNew: true });
     }
   }
+
+  // 3. Odczyt kluczy pod prefiksem — PO seedzie (store-level strong obejmuje list)
+  const keys = await listEntries(store, prefix);
 
   // 4. Odczyt wpisów
   const entries = [];
@@ -319,10 +346,25 @@ async function readEntryStore(event, def) {
   return { store, entries };
 }
 
+// Diagnostyka dla /api/health — odpowiedź na pytanie "czy w ogóle
+// korzystamy z prawdziwych Blobs, czy z awaryjnego magazynu in-memory".
+// Bez tego degradacja jest niewidoczna: API zwraca ok:true, a zapisy
+// znikają po restarcie instancji funkcji.
+function getStoreDiagnostics() {
+  return {
+    // store'y rozwiązane przez prawdziwe Netlify Blobs
+    resolved: [...storeCache.keys()],
+    // store'y wpadłe w awaryjny magazyn in-memory (objaw utraty zapisów)
+    degraded: [...memoryFallbacks.keys()],
+    lastFailure,
+  };
+}
+
 module.exports = {
   getStoreOptions,
   createInMemoryStore,
   resolveStore,
+  getStoreDiagnostics,
   getStoreAndData,
   defineStore,
   readStore,

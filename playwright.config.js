@@ -57,7 +57,14 @@ module.exports = defineConfig({
     timeout: 120000,
     env: {
       PORT: '3000',
-      BROWSER: 'none'
+      BROWSER: 'none',
+      // SecurityLayer czyta ID admina zwolnionego z blokady klawiszy WYŁĄCZNIE
+      // stąd — w kodzie nie ma już fallbacku. test-helpers wstrzykuje sesję
+      // pod dokładnie tym ID, więc bez tej pozycji scenariusz "admin nie
+      // dostaje alertu" przestaje przechodzić. (To publiczny snowflake, nie
+      // sekret: realna autoryzacja admina po stronie API idzie po rolach
+      // Discord, nie po tym ID.)
+      REACT_APP_SECURITY_ADMIN_ID: '687701665771814939'
     }
   } : undefined,
   // Global setup/teardown

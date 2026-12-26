@@ -87,16 +87,17 @@ describe('generateOAuthState', () => {
     expect(generateOAuthState()).toBe('deadbeef0102030405060708090a0b0c');
   });
 
-  it('fallback gdy crypto niedostępny — zwraca niepusty, unikalny nonce', () => {
+  it('brak crypto.getRandomValues → throw (fail closed, bez słabego fallbacku)', () => {
     Object.defineProperty(globalThis, 'crypto', {
       value: undefined,
       configurable: true,
     });
 
-    const a = generateOAuthState();
-    const b = generateOAuthState();
-    expect(typeof a).toBe('string');
-    expect(a.length).toBeGreaterThan(5);
-    expect(a).not.toBe(b);
+    // Świadomie BEZ fallbacku: parametr `state` chroni przed login CSRF,
+    // więc nonce z Math.random() czyniłby atak trywialnym. Moduł wybiera
+    // przerwane logowanie zamiast predyktowalnego nonce.
+    expect(() => generateOAuthState()).toThrow(
+      /crypto\.getRandomValues unavailable/
+    );
   });
 });

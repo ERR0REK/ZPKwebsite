@@ -44,9 +44,14 @@ const ABLY_CHANNEL = "zpk-war-status";
 
 const publishUpdate = (action, logData) =>
   publish(ABLY_CHANNEL, "update", {
-    action, // 'added' | 'removed'
+    action, // 'added' | 'updated' | 'removed'
     name: logData?.opponent || logData?.name || "",
-    title: action === "added" ? "NOWY RAPORT WOJENNY" : "USUNIĘTO RAPORT",
+    title:
+      action === "added"
+        ? "NOWY RAPORT WOJENNY"
+        : action === "updated"
+        ? "ZAKTUALIZOWANO RAPORT"
+        : "USUNIĘTO RAPORT",
     message: logData?.opponent || "",
     severity: "info",
     timestamp: Date.now(),
@@ -81,10 +86,38 @@ const sortLogs = (logs) =>
     return (Number(b.id) || 0) - (Number(a.id) || 0);
   });
 
-// Sanity check raportu
+// Dozwolone wyniki — dokładnie te cztery, które renderują karta i modal
+// (t(`warLogs.results.${r}`)). "ALL" z RESULT_FILTERS to filtr listy, nie wynik.
+const RESULT_VALUES = ["WIN", "LOSS", "EASY_WIN", "DRAW"];
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_FIELD_LEN = 2000;
+
+const isValidKD = (v) =>
+  Array.isArray(v) &&
+  v.every(
+    (p) =>
+      p &&
+      typeof p.name === "string" &&
+      p.name.trim() !== "" &&
+      Number.isFinite(Number(p.kills)) &&
+      Number.isFinite(Number(p.deaths))
+  );
+
+// Sanity check raportu.
+//
+// Pola opcjonalne: brak jest OK, śmieć nie. Walidujemy tylko to, co przyszło,
+// żeby nie odrzucić wpisów zapisanych przed dopięciem schematu. Sufit długości
+// pilnuje budżetu 100 KB — bez niego jedno pole mogłoby zająć cały raport.
 const isValidLog = (log) => {
   if (!log || typeof log !== "object") return false;
   if (typeof log.opponent !== "string" || log.opponent.trim() === "") return false;
+  if (log.date !== undefined && (typeof log.date !== "string" || !ISO_DATE.test(log.date))) return false;
+  if (log.result !== undefined && !RESULT_VALUES.includes(log.result)) return false;
+  if (log.enemyKD !== undefined && !isValidKD(log.enemyKD)) return false;
+  if (log.memberKD !== undefined && !isValidKD(log.memberKD)) return false;
+  for (const value of Object.values(log)) {
+    if (typeof value === "string" && value.length > MAX_FIELD_LEN) return false;
+  }
   return true;
 };
 
@@ -169,6 +202,7 @@ exports.handler = async (event) => {
 
       let id = log.id;
       let key;
+      let action = "added";
 
       if (id == null) {
         // Nowy raport — wygeneruj unikalne id i zapisz atomowo (onlyIfNew).
@@ -189,6 +223,8 @@ exports.handler = async (event) => {
         if (!res.modified) {
           const existing = await readEntry(store, key);
           if (existing) {
+            // Nadpisanie istniejącego wpisu = edycja raportu, nie nowy raport.
+            action = "updated";
             res = await writeEntry(store, key, log, { onlyIfMatch: existing.etag });
           } else {
             res = await writeEntry(store, key, log, { onlyIfNew: true });
@@ -199,12 +235,17 @@ exports.handler = async (event) => {
         }
       }
 
-      await publishUpdate("added", { ...log, id });
-      await audit("war.add", `opponent: ${log.opponent} id: ${id}`, admin.user);
+      await publishUpdate(action, { ...log, id });
+      await audit(
+        action === "updated" ? "war.update" : "war.add",
+        `opponent: ${log.opponent} id: ${id}`,
+        admin.user
+      );
 
       const { entries } = await readEntryStore(event, WAR_ENTRIES);
       const logs = sortLogs(entries.map((e) => e.data));
-      return json(200, { ok: true, logs }, {}, event);
+      // `log` z nadanym id pozwala frontowi pokazać JSON zapisanego raportu.
+      return json(200, { ok: true, logs, log: { ...log, id } }, {}, event);
     }
 
     return json(405, { ok: false, error: "METHOD_NOT_ALLOWED" }, {}, event);

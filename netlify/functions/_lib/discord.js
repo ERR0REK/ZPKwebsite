@@ -297,7 +297,7 @@ async function uploadToCatbox(filename, base64Data) {
     method: "POST",
     headers: {
       "Content-Type": `multipart/form-data; boundary=${boundary}`,
-      "User-Agent": "ZPK-Site/1.0 (Netlify Function; https://zpk.netlify.app)",
+      "User-Agent": "ZPK-Site/1.0 (Netlify Function; https://official-zpkwebsite.netlify.app)",
     },
     body: Buffer.concat([header, buffer, footer]),
   });

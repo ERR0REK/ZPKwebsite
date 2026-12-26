@@ -68,6 +68,8 @@
       "kosRemoved": "CEL KOS USUNIĘTY",
       "factionAdded": "KLAN DODANY DO KOS",
       "warReport": "RAPORT WOJENNY",
+      "warRemoved": "RAPORT WOJENNY USUNIĘTY",
+      "warUpdated": "RAPORT WOJENNY ZAKTUALIZOWANY",
       "announcement": "OGŁOSZENIE",
       "empty": "BRAK AKTYWNOŚCI — SYSTEM W STANDBY",
       "loading": "POBIERANIE AKTYWNOŚCI Z CHMURY..."
@@ -595,7 +597,7 @@
           {
             "type": "security",
             "title": "Sesja: jedna walidacja TTL wszędzie",
-            "description": "Sesja przeniesiona do jednego modułu (vault) — zapis, odczyt i ważność (TTL 12h) w jednym miejscu. SecurityLayer przestał omijać TTL przy blokadzie F12/inspect: wygasła sesja nie daje już bypassu."
+            "description": "Sesja przeniesiona do jednego modułu (vault) — zapis, odczyt i ważność (TTL 7 dni) w jednym miejscu. SecurityLayer przestał omijać TTL przy blokadzie F12/inspect: wygasła sesja nie daje już bypassu."
           },
           {
             "type": "bugfix",
@@ -753,7 +755,7 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "Globalne wygasanie sesji (12h)",
+            "title": "Globalne wygasanie sesji (7 dni)",
             "description": "Nowy globalny kontekst sesji (SessionContext) — wygasła sesja jest wykrywana i usuwana automatycznie (licznik co 1 s), bez czekania na wejście na KOS/WarLogs. Badge z avatarem, licznik i przycisk admina znikają na żywo, a AuthGuard i DevGuard egzekwują TTL również na wersji dev."
           },
           {
@@ -826,7 +828,7 @@
           {
             "type": "feature",
             "title": "Badge użytkownika: avatar + licznik sesji",
-            "description": "W navbarze avatar z Discorda, licznik czasu do wygaśnięcia sesji (12h) aktualizowany na żywo oraz globalny status połączenia realtime (LIVE/STANDBY)."
+            "description": "W navbarze avatar z Discorda, licznik czasu do wygaśnięcia sesji (7 dni) aktualizowany na żywo oraz globalny status połączenia realtime (LIVE/STANDBY)."
           },
           {
             "type": "feature",
@@ -1539,7 +1541,7 @@
           {
             "type": "security",
             "title": "Logowanie przez Discord z ochroną anty-CSRF",
-            "description": "Parametr state (nonce) w OAuth — wklejony URL z cudzym tokenem nie loguje. Sesja w jednym module z walidacją TTL 12h na wszystkich ścieżkach."
+            "description": "Parametr state (nonce) w OAuth — wklejony URL z cudzym tokenem nie loguje. Sesja w jednym module z walidacją TTL 7 dni na wszystkich ścieżkach."
           },
           {
             "type": "feature",

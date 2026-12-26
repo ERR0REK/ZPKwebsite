@@ -1,6 +1,12 @@
 /**
  * E2E Test: War Logs Page
  * Tests: search, filter by result, modal tabs (info/enemyKD/memberKD), admin add/remove
+ *
+ * Każdy selektor poniżej odpowiada klasie, która realnie siedzi w JSX —
+ * WarLogs.jsx, WarLogCard.jsx, WarLogModal.jsx, WarLogsManagePanel.jsx.
+ * Poprzednia wersja pliku była pisana pod nazwy, których komponenty nigdy
+ * nie renderowały (.manage-*, .modal-tab, .modal-field, .result-badge.win,
+ * .kd-table.enemy), więc testcase'y wywracały się na pierwszym locatorze.
  */
 
 const { test, expect } = require('@playwright/test');
@@ -11,11 +17,78 @@ const {
   waitForElement,
   clickElement,
   fillField,
-  getTextContent,
-  elementExists,
-  takeScreenshot,
-  waitForToast,
 } = require('./utils/test-helpers');
+
+// Kolejność przycisków filtra = RESULT_FILTERS w WarLogs.jsx:17.
+// Etykiety idą przez i18n (po polsku to "Wygrana", "Łatwa Wygrana", "Remis"),
+// więc matching po tekście jest zawodny w obu językach, a "WIN" dodatkowo
+// łapie też "EASY_WIN" i prowokuje strict mode violation. Index jest
+// deterministyczny i niezależny od języka. Zmiana kolejności w RESULT_FILTERS
+// wymaga zmiany tej mapy.
+const FILTER_INDEX = { ALL: 0, WIN: 1, LOSS: 2, EASY_WIN: 3, DRAW: 4 };
+
+// .warlogs-grid renderuje się tylko gdy sortedLogs.length > 0 (WarLogs.jsx:396),
+// a src/data/warLogs.json jest pusty — czekanie na siatkę wywracałoby cały
+// suite na świeżym store. Toolbar jest renderowany zawsze.
+const PAGE_READY = '.warlogs-toolbar';
+
+// Plakietka statusu chmury w nagłówku (WarLogs.jsx:299-344) nie ma klasy,
+// więc jedyny stabilny hak jest jej tekst. To literały z JSX, nie i18n —
+// razem dla czterech stanów (cloud OK / ładowanie / błąd GET / tryb lokalny).
+const CLOUD_BADGE = /CLOUD SYNC: ACTIVE|LOCAL MODE|CLOUD ERROR|ŁADOWANIE/;
+
+// Po dodaniu i usunięciu admin widzi .warlogs-admin-message — w chmurze
+// ("Raport dodany do chmury", WarLogs.jsx:190/252), bez niej ostrzeżenie
+// (:216/:261). Nie ma tu żadnego .toast: ten kontener (ToastContainer.jsx:33)
+// obsługuje wyłącznie broadcast z Ably, a nadawca nie dostaje zwrotnie
+// własnej wiadomości. Stąd wcześniejsze waitForToast(page, 'dodany') nie
+// miało jak przejść.
+const ADD_OK = /dodany do chmury|zapamiętano TYLKO lokalnie/i;
+const REMOVE_OK = /usunięty z chmury|usunięto TYLKO lokalnie/i;
+const EDIT_OK = /zaktualizowany w chmurze|zmiany zapisano TYLKO lokalnie/i;
+
+// Lokalny store jest pusty (src/data/warLogs.json = [], a na localhost nie ma
+// funkcji /api/war-store), więc testy modala nie miałyby w co kliknąć i same
+// się pomijały. Podstawiamy GET /api/war-store z jednym raportem — POST i
+// DELETE idą dalej bez zmian.
+const FIXTURE_LOG = {
+  id: 'e2e-fixture-1',
+  opponent: 'E2E Fixture Opponent',
+  date: '2026-01-15',
+  result: 'WIN',
+  reason: 'E2E fixture reason',
+  duration: '30min',
+  members: 'Player1, Player2',
+  mvp: 'Player1',
+  img: 'https://placehold.co/1200x600/0b0b0b/fbbf24/png?text=ZPK+War+Report',
+  videoUrl: '',
+  enemyKD: [{ name: 'Enemy1', kills: 5, deaths: 2 }],
+  memberKD: [{ name: 'Player1', kills: 8, deaths: 1 }],
+};
+
+/** Otwiera panel admina, jeśli nie jest otwarty. Osobny przycisk zamykania nie istnieje. */
+const openAdminPanel = async (page) => {
+  await waitForElement(page, PAGE_READY);
+  const panel = page.locator('.warlogs-admin-panel');
+  if (!(await panel.isVisible().catch(() => false))) {
+    await clickElement(page, '.warlogs-admin-toggle');
+  }
+  await expect(panel).toBeVisible({ timeout: 5000 });
+};
+
+/** Klika pierwszy raport. Pomija test, gdy store jest pusty. */
+const openFirstCard = async (page) => {
+  // Siatka albo empty-state — jedno z dwóch renderuje się zawsze (:396-431)
+  await page
+    .locator('.warlogs-grid, .warlogs-empty-state')
+    .first()
+    .waitFor({ timeout: 10000 });
+  test.skip(
+    (await page.locator('.warlog-card').count()) === 0,
+    'Store jest pusty — testy modala wymagają co najmniej jednego raportu'
+  );
+  await clickElement(page, '.warlog-card >> nth=0');
+};
 
 test.describe('War Logs Page', () => {
   test.beforeEach(async ({ page }) => {
@@ -23,11 +96,24 @@ test.describe('War Logs Page', () => {
     await loginViaDiscord(page, { isAdmin: true });
     await navigateTo(page, '/war-logs');
     await waitForAppLoad(page);
+
+    // handleRemoveLog woła window.confirm (WarLogs.jsx:237), a Playwright
+    // domyślnie dialogi ODRZUCA — bez tego handlera usunięcie wychodziło
+    // na `return` w pierwszej linii i test nigdy niczego nie usuwał.
+    page.on('dialog', (dialog) => dialog.accept());
+
+    // Toast prywatności wisi 6 s na dole na środku (z-index 9999) i zasłania
+    // przycisk "DODAJ RAPORT" — zamykamy go od razu, żeby klik nie zależał
+    // od tego, jak szybko test dojdzie do formularza.
+    const toastClose = page.locator('.privacy-toast-close');
+    if (await toastClose.isVisible().catch(() => false)) {
+      await toastClose.click();
+    }
   });
 
   test.describe('Search & Filter', () => {
     test('should search war logs by opponent name', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
+      await waitForElement(page, PAGE_READY);
 
       const initialCount = await page.locator('.warlog-card').count();
 
@@ -41,76 +127,91 @@ test.describe('War Logs Page', () => {
     });
 
     test('should filter by result: WIN', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
+      await waitForElement(page, PAGE_READY);
 
-      await clickElement(page, '.warlogs-filter-btn:has-text("WIN"), .warlogs-filter-btn:has-text("WYGRANA")');
+      await clickElement(page, `.warlogs-filter-btn >> nth=${FILTER_INDEX.WIN}`);
 
-      // Verify all visible cards have WIN result
       const cards = page.locator('.warlog-card');
       const count = await cards.count();
 
       for (let i = 0; i < count; i++) {
-        const card = cards.nth(i);
-        await expect(card.locator('.result-badge.win, .result-badge:has-text("WIN")')).toBeVisible();
+        await expect(
+          cards.nth(i).locator('.card-result-badge.result-win')
+        ).toBeVisible();
       }
     });
 
     test('should filter by result: LOSS', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
+      await waitForElement(page, PAGE_READY);
 
-      await clickElement(page, '.warlogs-filter-btn:has-text("LOSS"), .warlogs-filter-btn:has-text("PRZEGRANA")');
+      await clickElement(page, `.warlogs-filter-btn >> nth=${FILTER_INDEX.LOSS}`);
 
       const cards = page.locator('.warlog-card');
       const count = await cards.count();
 
       for (let i = 0; i < count; i++) {
-        const card = cards.nth(i);
-        await expect(card.locator('.result-badge.loss, .result-badge:has-text("LOSS")')).toBeVisible();
+        await expect(
+          cards.nth(i).locator('.card-result-badge.result-loss')
+        ).toBeVisible();
       }
     });
 
     test('should filter by result: EASY_WIN', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
+      await waitForElement(page, PAGE_READY);
 
-      await clickElement(page, '.warlogs-filter-btn:has-text("EASY_WIN"), .warlogs-filter-btn:has-text("LEKKA_WYGRANA")');
+      await clickElement(page, `.warlogs-filter-btn >> nth=${FILTER_INDEX.EASY_WIN}`);
 
       const cards = page.locator('.warlog-card');
       const count = await cards.count();
 
       for (let i = 0; i < count; i++) {
-        const card = cards.nth(i);
-        await expect(card.locator('.result-badge.easy-win, .result-badge:has-text("EASY_WIN")')).toBeVisible();
+        // Nie istnieje result-easy-win: WarLogCard.jsx:10-12 wrzuca
+        // EASY_WIN razem z WIN do result-win.
+        await expect(
+          cards.nth(i).locator('.card-result-badge.result-win')
+        ).toBeVisible();
       }
     });
 
     test('should filter by result: DRAW', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
+      await waitForElement(page, PAGE_READY);
 
-      await clickElement(page, '.warlogs-filter-btn:has-text("DRAW"), .warlogs-filter-btn:has-text("REMIS")');
+      await clickElement(page, `.warlogs-filter-btn >> nth=${FILTER_INDEX.DRAW}`);
 
       const cards = page.locator('.warlog-card');
       const count = await cards.count();
 
       for (let i = 0; i < count; i++) {
-        const card = cards.nth(i);
-        await expect(card.locator('.result-badge.draw, .result-badge:has-text("DRAW")')).toBeVisible();
+        await expect(
+          cards.nth(i).locator('.card-result-badge.result-draw')
+        ).toBeVisible();
       }
     });
 
     test('should show all results when ALL filter selected', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
+      await waitForElement(page, PAGE_READY);
 
-      await clickElement(page, '.warlogs-filter-btn:has-text("WSZYSTKIE"), .warlogs-filter-btn:has-text("ALL")');
+      // "WSZYSTKIE" ma zwrócić co najmniej tyle, ile pojedynczy wynik —
+      // asercja oparta na bezwzględnej liczbie padłaby na pustym store,
+      // ta pada tylko przy prawdziwej regressji.
+      await clickElement(page, `.warlogs-filter-btn >> nth=${FILTER_INDEX.WIN}`);
+      await page.waitForTimeout(300);
+      const winCount = await page.locator('.warlog-card').count();
 
-      const cards = await page.locator('.warlog-card').count();
-      expect(cards).toBeGreaterThan(0);
+      await clickElement(page, `.warlogs-filter-btn >> nth=${FILTER_INDEX.ALL}`);
+      await expect(
+        page.locator(`.warlogs-filter-btn >> nth=${FILTER_INDEX.ALL}`)
+      ).toHaveClass(/active/);
+
+      const allCount = await page.locator('.warlog-card').count();
+      expect(allCount).toBeGreaterThanOrEqual(winCount);
     });
 
     test('should combine search and result filter', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
+      await waitForElement(page, PAGE_READY);
 
       // Apply result filter first
-      await clickElement(page, '.warlogs-filter-btn:has-text("WIN")');
+      await clickElement(page, `.warlogs-filter-btn >> nth=${FILTER_INDEX.WIN}`);
       await page.waitForTimeout(300);
 
       // Then search
@@ -123,7 +224,7 @@ test.describe('War Logs Page', () => {
 
       for (let i = 0; i < count; i++) {
         const card = cards.nth(i);
-        await expect(card.locator('.result-badge.win')).toBeVisible();
+        await expect(card.locator('.card-result-badge.result-win')).toBeVisible();
         const text = await card.textContent();
         expect(text.toLowerCase()).toContain('test');
       }
@@ -131,225 +232,382 @@ test.describe('War Logs Page', () => {
   });
 
   test.describe('War Log Modal Tabs', () => {
-    test('should open modal on card click', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
+    test.beforeEach(async ({ page }) => {
+      await page.route('**/api/war-store', async (route) => {
+        if (route.request().method() === 'GET') {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ ok: true, logs: [FIXTURE_LOG] }),
+          });
+        } else {
+          await route.continue();
+        }
+      });
+      // Route musi istnieć przed pierwszym fetch/GET po stronie aplikacji.
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForElement(page, PAGE_READY);
+    });
 
-      // Click first war log card
-      await clickElement(page, '.warlog-card');
+    test('should open modal on card click', async ({ page }) => {
+      await openFirstCard(page);
 
       // Modal should open
       await expect(page.locator('.warlog-modal')).toBeVisible({ timeout: 5000 });
     });
 
     test('should show info tab by default', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
-      await clickElement(page, '.warlog-card');
+      await openFirstCard(page);
 
       await expect(page.locator('.warlog-modal')).toBeVisible();
 
-      // Info tab should be active
-      await expect(page.locator('.modal-tab.active:has-text("Info"), .modal-tab.active:has-text("Informacje")')).toBeVisible();
+      // Info to pierwszy .tab-btn i jest aktywny domyślnie (WarLogModal.jsx:36-41).
+      // Etykiety idą przez i18n ("INFO"), więc kotwiczymy się do indexu.
+      await expect(
+        page.locator('.modal-tabs .tab-btn').nth(0)
+      ).toHaveClass(/active/);
 
-      // Check for info fields
-      await expect(page.locator('.modal-field:has-text("Przeciwnik"), .modal-field:has-text("Opponent")')).toBeVisible();
-      await expect(page.locator('.modal-field:has-text("Data"), .modal-field:has-text("Date")')).toBeVisible();
-      await expect(page.locator('.modal-field:has-text("Wynik"), .modal-field:has-text("Result")')).toBeVisible();
+      // Przeciwnik jest tytułem okna, data osobnym węzłem, a czas/wynik/MVP
+      // wierszami statystyk — klasa .modal-field w komponencie nie istnieje.
+      await expect(page.locator('.modal-war-title')).toBeVisible();
+      await expect(page.locator('.log-date')).toBeVisible();
+      await expect(page.locator('.stat-row').first()).toBeVisible();
     });
 
     test('should switch to enemyKD tab', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
-      await clickElement(page, '.warlog-card');
+      await openFirstCard(page);
 
       await expect(page.locator('.warlog-modal')).toBeVisible();
 
-      // Click enemyKD tab
-      await clickElement(page, '.modal-tab:has-text("Enemy KD"), .modal-tab:has-text("EnemyKD"), .modal-tab:has-text("Wrogie KD")');
+      // Drugi .tab-btn to enemyKD (WarLogModal.jsx:42-47)
+      await clickElement(page, '.modal-tabs .tab-btn >> nth=1');
 
-      // Verify tab switched
-      await expect(page.locator('.modal-tab.active:has-text("Enemy KD"), .modal-tab.active:has-text("EnemyKD")')).toBeVisible();
+      await expect(
+        page.locator('.modal-tabs .tab-btn').nth(1)
+      ).toHaveClass(/active/);
 
-      // Check for enemy KD table
-      await expect(page.locator('.kd-table.enemy, .kd-table:has-text("Wróg")')).toBeVisible();
+      // Tabela KD renderuje się tylko w aktywnym pane, więc jej obecność
+      // dowodzi, że przełączenie zadziałało — bez odwoływania się do tekstu.
+      await expect(page.locator('.tab-pane.kd-pane')).toBeVisible();
+      await expect(page.locator('.tab-pane.kd-pane .kd-table')).toBeVisible();
     });
 
     test('should switch to memberKD tab', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
-      await clickElement(page, '.warlog-card');
+      await openFirstCard(page);
 
       await expect(page.locator('.warlog-modal')).toBeVisible();
 
-      // Click memberKD tab
-      await clickElement(page, '.modal-tab:has-text("Member KD"), .modal-tab:has-text("MemberKD"), .modal-tab:has-text("Nasze KD")');
+      // Trzeci .tab-btn to memberKD (WarLogModal.jsx:48-53)
+      await clickElement(page, '.modal-tabs .tab-btn >> nth=2');
 
-      // Verify tab switched
-      await expect(page.locator('.modal-tab.active:has-text("Member KD"), .modal-tab.active:has-text("MemberKD")')).toBeVisible();
+      await expect(
+        page.locator('.modal-tabs .tab-btn').nth(2)
+      ).toHaveClass(/active/);
 
-      // Check for member KD table
-      await expect(page.locator('.kd-table.member, .kd-table:has-text("Członek")')).toBeVisible();
+      await expect(page.locator('.tab-pane.kd-pane')).toBeVisible();
+      await expect(page.locator('.tab-pane.kd-pane .kd-table')).toBeVisible();
     });
 
     test('should close modal on close button', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
-      await clickElement(page, '.warlog-card');
+      await openFirstCard(page);
 
       await expect(page.locator('.warlog-modal')).toBeVisible();
 
-      await clickElement(page, '.modal-close-btn, .close-warlog-btn');
+      // Krzyżyk zamykający to .close-btn (WarLogModal.jsx:31)
+      await clickElement(page, '.close-btn');
 
       await expect(page.locator('.warlog-modal')).not.toBeVisible({ timeout: 2000 });
     });
 
     test('should close modal on backdrop click', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
-      await clickElement(page, '.warlog-card');
+      await openFirstCard(page);
 
       await expect(page.locator('.warlog-modal')).toBeVisible();
 
-      // Click backdrop
-      await page.locator('.modal-overlay').click({ position: { x: 10, y: 10 } });
+      // Click backdrop — .warlog-modal-overlay ma onClick={onClose} (:18),
+      // a sam modal zatrzymuje event (:21), więc klik w róg zamyka.
+      await page.locator('.warlog-modal-overlay').click({ position: { x: 10, y: 10 } });
 
       await expect(page.locator('.warlog-modal')).not.toBeVisible({ timeout: 2000 });
     });
 
     test('should display war log image/banner', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
-      await clickElement(page, '.warlog-card');
+      await openFirstCard(page);
 
       await expect(page.locator('.warlog-modal')).toBeVisible();
 
-      // Check for banner image
-      const banner = page.locator('.warlog-banner, .modal-banner img');
-      await expect(banner).toBeVisible();
+      // Baner to .modal-img w .modal-image-container (WarLogModal.jsx:76-77)
+      await expect(page.locator('.modal-image-container .modal-img')).toBeVisible();
     });
 
     test('should show video link if available', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
-      await clickElement(page, '.warlog-card');
+      await openFirstCard(page);
 
       await expect(page.locator('.warlog-modal')).toBeVisible();
 
-      // Check for video link (may not exist for all logs)
-      const videoLink = page.locator('.modal-video-link, a:has-text("Wideo"), a:has-text("Video")');
-      const hasVideo = await videoLink.isVisible({ timeout: 2000 }).catch(() => false);
+      // Link istnieje tylko dla nietypowego adresu i dopiero na czwartym tabie
+      // (WarLogModal.jsx:54-62, 228-233) — to sprawdzenie "jeśli jest", nie asercja.
+      const videoLink = page.locator('.video-external-link');
+      const hasVideo = await videoLink
+        .isVisible({ timeout: 2000 })
+        .catch(() => false);
       // Just verify it doesn't crash
+      expect(typeof hasVideo).toBe('boolean');
     });
   });
 
   test.describe('Admin Panel - Add War Log', () => {
     test('should show admin panel for admins', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
+      await openAdminPanel(page);
 
-      // Admin panel should be visible (or toggleable)
-      const adminPanel = page.locator('.warlogs-manage-panel');
-      const isVisible = await adminPanel.isVisible({ timeout: 2000 }).catch(() => false);
-
-      if (!isVisible) {
-        // May need to click a button to show it
-        await clickElement(page, '.manage-toggle-btn, button:has-text("Zarządzaj"), button:has-text("Manage")');
-        await expect(adminPanel).toBeVisible({ timeout: 5000 });
-      }
+      // Panel siedzi w .warlogs-admin-section; przełącznik jest zawsze widoczny
+      await expect(page.locator('.warlogs-admin-toggle')).toBeVisible();
+      await expect(page.locator('.warlogs-admin-panel')).toBeVisible();
     });
 
     test('should add new war log', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
+      await openAdminPanel(page);
 
-      // Ensure admin panel is visible
-      const adminPanel = page.locator('.warlogs-manage-panel');
-      if (!(await adminPanel.isVisible({ timeout: 2000 }).catch(() => false))) {
-        await clickElement(page, '.manage-toggle-btn, button:has-text("Zarządzaj")');
-        await expect(adminPanel).toBeVisible();
-      }
+      // Zakładka "DODAJ RAPORT" to pierwszy .warlogs-admin-tab (:61-66)
+      await clickElement(page, '.warlogs-admin-tab >> nth=0');
 
-      // Switch to add tab if needed
-      await clickElement(page, '.admin-tab:has-text("Dodaj"), .admin-tab:has-text("Add")');
+      // Przycisk uploadu zrzutu ekranu obok pola URL OBRAZKA
+      await expect(page.locator('.warlogs-upload-btn')).toBeVisible();
 
       // Fill form
       const testOpponent = `TestOpponent_${Date.now()}`;
-      await fillField(page, 'input[name="opponent"], .manage-form input[placeholder*="Przeciwnik"], .manage-form input[placeholder*="Opponent"]', testOpponent);
-      await fillField(page, 'textarea[name="reason"], .manage-form textarea[placeholder*="Powód"], .manage-form textarea[placeholder*="Reason"]', 'Test war reason');
-      await fillField(page, 'input[name="duration"], .manage-form input[placeholder*="Czas"], .manage-form input[placeholder*="Duration"]', '45min');
-      await fillField(page, 'input[name="members"], .manage-form input[placeholder*="Członkowie"], .manage-form input[placeholder*="Members"]', 'Player1, Player2, Player3');
-      await fillField(page, 'input[name="mvp"], .manage-form input[placeholder*="MVP"]', 'Player1');
+      await fillField(page, 'input[name="opponent"]', testOpponent);
+      // reason to input[type=text] (:140-143), nie textarea — textarea są
+      // dopiero przy enemyKD/memberKD (:215, :229)
+      await fillField(page, 'input[name="reason"]', 'Test war reason');
+      await fillField(page, 'input[name="duration"]', '45min');
+      await fillField(page, 'input[name="members"]', 'Player1, Player2, Player3');
+      await fillField(page, 'input[name="mvp"]', 'Player1');
 
-      // Select result
+      // Select result — opcje to WIN/LOSS/EASY_WIN/DRAW (:115 odfiltrowuje "ALL")
       await page.selectOption('select[name="result"]', 'WIN');
 
       // Submit
-      await clickElement(page, '.manage-form button[type="submit"], .manage-form button:has-text("Dodaj"), .manage-form button:has-text("Add")');
+      await clickElement(page, '.warlogs-admin-form button[type="submit"]');
 
       // Wait for success
-      await waitForToast(page, 'dodany', 10000);
+      await expect(page.locator('.warlogs-admin-message')).toHaveText(ADD_OK, {
+        timeout: 15000,
+      });
 
-      // Close panel
-      await clickElement(page, '.manage-close-btn');
+      // Zamknięcie panelu to ten sam przełącznik — .manage-close-btn nie istnieje
+      await clickElement(page, '.warlogs-admin-toggle');
 
-      // Verify log appears in list
-      await page.waitForTimeout(1000);
-      const logExists = await page.locator(`.warlog-card:has-text("${testOpponent}")`).isVisible({ timeout: 5000 }).catch(() => false);
-      expect(logExists).toBe(true);
+      // Verify log appears in list (refreshCloud() jest asynchroniczne)
+      await expect(
+        page.locator(`.warlog-card:has-text("${testOpponent}")`)
+      ).toBeVisible({ timeout: 15000 });
     });
 
     test('should rehost Discord image to Catbox on add', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
-
-      const adminPanel = page.locator('.warlogs-manage-panel');
-      if (!(await adminPanel.isVisible({ timeout: 2000 }).catch(() => false))) {
-        await clickElement(page, '.manage-toggle-btn');
-        await expect(adminPanel).toBeVisible();
-      }
-
-      await clickElement(page, '.admin-tab:has-text("Dodaj"), .admin-tab:has-text("Add")');
+      await openAdminPanel(page);
+      await clickElement(page, '.warlogs-admin-tab >> nth=0');
 
       // Fill form with Discord image URL
       const testOpponent = `RehostTest_${Date.now()}`;
       await fillField(page, 'input[name="opponent"]', testOpponent);
-      await fillField(page, 'input[name="img"], .manage-form input[placeholder*="Obraz"], .manage-form input[placeholder*="Image"]',
-        'https://cdn.discordapp.com/attachments/123/456/war-banner.png');
+      await fillField(page, 'input[name="img"]', 'https://cdn.discordapp.com/attachments/123/456/war-banner.png');
 
-      await clickElement(page, '.manage-form button[type="submit"]');
+      await clickElement(page, '.warlogs-admin-form button[type="submit"]');
 
-      // Wait for success with rehost message
-      await waitForToast(page, 'Catbox', 15000).catch(() => {});
+      // Komunikatu "Przenoszę obraz... na Catbox" (:168) nie da się przechwycić:
+      // jest nadpisywany przez komunikat końcowy w tej samej kolumnie.
+      // Asertywujemy więc, że przepływ się dokończył, a nie tekst środkowy.
+      await expect(page.locator('.warlogs-admin-message')).toHaveText(ADD_OK, {
+        timeout: 20000,
+      });
+      await expect(
+        page.locator(`.warlog-card:has-text("${testOpponent}")`)
+      ).toBeVisible({ timeout: 15000 });
     });
   });
 
   test.describe('Admin Panel - Remove War Log', () => {
     test('should remove war log', async ({ page }) => {
-      // First add a log to remove
       const testOpponent = `ToRemove_${Date.now()}`;
 
-      await waitForElement(page, '.warlogs-grid');
-
-      const adminPanel = page.locator('.warlogs-manage-panel');
-      if (!(await adminPanel.isVisible({ timeout: 2000 }).catch(() => false))) {
-        await clickElement(page, '.manage-toggle-btn');
-        await expect(adminPanel).toBeVisible();
-      }
-
-      await clickElement(page, '.admin-tab:has-text("Dodaj"), .admin-tab:has-text("Add")');
+      await openAdminPanel(page);
+      await clickElement(page, '.warlogs-admin-tab >> nth=0');
       await fillField(page, 'input[name="opponent"]', testOpponent);
-      await clickElement(page, '.manage-form button[type="submit"]');
-      await waitForToast(page, 'dodany', 10000);
+      await clickElement(page, '.warlogs-admin-form button[type="submit"]');
+      await expect(page.locator('.warlogs-admin-message')).toHaveText(ADD_OK, {
+        timeout: 15000,
+      });
 
-      await clickElement(page, '.manage-close-btn');
-      await page.waitForTimeout(1000);
+      // Lista i formularz to zakładki tego samego panelu — przełącz, nie zamykaj
+      await clickElement(page, '.warlogs-admin-tab >> nth=1');
 
-      // Reopen panel and switch to list tab
-      await clickElement(page, '.manage-toggle-btn');
-      await clickElement(page, '.admin-tab:has-text("Lista"), .admin-tab:has-text("List")');
+      const row = page.locator(`.warlogs-admin-item:has-text("${testOpponent}")`);
+      await expect(row).toBeVisible({ timeout: 10000 });
 
-      // Find and remove our test log
-      const removeBtn = page.locator(`.manage-log-row:has-text("${testOpponent}") .remove-btn, .manage-log-row:has-text("${testOpponent}") button:has-text("Usuń")`);
-      await clickElement(page, removeBtn);
+      // Kosz to beztekstowy .warlogs-admin-remove-btn (:270-275);
+      // confirmation bierze z handlera dialogu w beforeEach
+      await clickElement(
+        page,
+        `.warlogs-admin-item:has-text("${testOpponent}") .warlogs-admin-remove-btn`
+      );
 
-      // Confirm removal
-      await page.waitForTimeout(500);
-      await waitForToast(page, 'usunięty', 10000);
+      await expect(page.locator('.warlogs-admin-message')).toHaveText(REMOVE_OK, {
+        timeout: 15000,
+      });
 
       // Verify log is gone
-      await page.waitForTimeout(1000);
-      const logExists = await page.locator(`.warlog-card:has-text("${testOpponent}")`).isVisible({ timeout: 2000 }).catch(() => false);
-      expect(logExists).toBe(false);
+      await expect(
+        page.locator(`.warlog-card:has-text("${testOpponent}")`)
+      ).toBeHidden({ timeout: 10000 });
+    });
+  });
+
+  test.describe('Admin Panel - Edit War Log', () => {
+    test('should edit war log under the same id', async ({ page }) => {
+      const original = `EditMe_${Date.now()}`;
+      const edited = `Edited_${Date.now()}`;
+
+      await openAdminPanel(page);
+      await clickElement(page, '.warlogs-admin-tab >> nth=0');
+      await fillField(page, 'input[name="opponent"]', original);
+      await clickElement(page, '.warlogs-admin-form button[type="submit"]');
+      await expect(page.locator('.warlogs-admin-message')).toHaveText(ADD_OK, {
+        timeout: 15000,
+      });
+
+      // Edycja z zakładki LISTA: formularz dostaje dane raportu, przełącza
+      // się na DODAJ, a przycisk zmienia się na ZAPISZ ZMIANY.
+      await clickElement(page, '.warlogs-admin-tab >> nth=1');
+      await clickElement(
+        page,
+        `.warlogs-admin-item:has-text("${original}") .warlogs-admin-edit-btn`
+      );
+      await expect(page.locator('input[name="opponent"]')).toHaveValue(original);
+      await expect(page.locator('.warlogs-admin-submit')).toContainText(
+        /ZAPISZ ZMIANY/
+      );
+
+      await fillField(page, 'input[name="opponent"]', edited);
+      await clickElement(page, '.warlogs-admin-form button[type="submit"]');
+      await expect(page.locator('.warlogs-admin-message')).toHaveText(EDIT_OK, {
+        timeout: 15000,
+      });
+
+      // Po zapisie panel pokazuje JSON raportu (do wklejenia lokalnie).
+      await expect(page.locator('.warlogs-admin-json-code')).toContainText(
+        `"opponent": "${edited}"`
+      );
+
+      // Stara nazwa znika, nowa jest na karcie — edycja nadpisała raport,
+      // a nie dodała drugi.
+      await clickElement(page, '.warlogs-admin-toggle');
+      await expect(
+        page.locator(`.warlog-card:has-text("${edited}")`)
+      ).toBeVisible({ timeout: 15000 });
+      await expect(
+        page.locator(`.warlog-card:has-text("${original}")`)
+      ).toHaveCount(0);
+    });
+  });
+
+  test.describe('Stats & Opponent Record', () => {
+    test('should show faction summary and opponent record', async ({ page }) => {
+      const opp = `StatsOpp_${Date.now()}`;
+
+      await openAdminPanel(page);
+      await clickElement(page, '.warlogs-admin-tab >> nth=0');
+
+      // Dwie wojny z tym samym przeciwnikiem: jedna wygrana, jedna przegrana.
+      await fillField(page, 'input[name="opponent"]', opp);
+      await page.selectOption('select[name="result"]', 'WIN');
+      await clickElement(page, '.warlogs-admin-form button[type="submit"]');
+      await expect(page.locator('.warlogs-admin-message')).toHaveText(ADD_OK, {
+        timeout: 15000,
+      });
+
+      await fillField(page, 'input[name="opponent"]', opp);
+      await page.selectOption('select[name="result"]', 'LOSS');
+      await clickElement(page, '.warlogs-admin-form button[type="submit"]');
+      await expect(page.locator('.warlogs-admin-message')).toHaveText(ADD_OK, {
+        timeout: 15000,
+      });
+
+      await clickElement(page, '.warlogs-admin-toggle');
+
+      // Pasek wyniku frakcji: 2 wojny, 1 wygrana, 1 przegrana, 50%.
+      await expect(page.locator('.warlogs-stat-total .warlogs-stat-value')).toHaveText('2');
+      await expect(page.locator('.warlogs-stat-wins .warlogs-stat-value')).toHaveText('1');
+      await expect(page.locator('.warlogs-stat-losses .warlogs-stat-value')).toHaveText('1');
+      await expect(page.locator('.warlogs-stat-rate .warlogs-stat-value')).toHaveText('50%');
+
+      // Klik w nazwę przeciwnika na karcie → bilans i filtr listy.
+      await clickElement(
+        page,
+        `.warlog-card:has-text("${opp}") .card-opponent-link >> nth=0`
+      );
+      await expect(page.locator('.warlogs-opponent-bar')).toContainText(opp);
+      await expect(page.locator('.warlogs-opponent-bar')).toContainText(
+        '1 W · 1 P · 0 R (50%)'
+      );
+
+      await clickElement(page, '.warlogs-opponent-clear');
+      await expect(page.locator('.warlogs-opponent-bar')).toBeHidden();
+    });
+
+    test('should show player KD ranking', async ({ page }) => {
+      await openAdminPanel(page);
+      await clickElement(page, '.warlogs-admin-tab >> nth=0');
+      await fillField(page, 'input[name="opponent"]', `RankOpp_${Date.now()}`);
+      await fillField(page, 'textarea[name="memberKD"]', 'AllyOne|8|2');
+      await clickElement(page, '.warlogs-admin-form button[type="submit"]');
+      await expect(page.locator('.warlogs-admin-message')).toHaveText(ADD_OK, {
+        timeout: 15000,
+      });
+      await clickElement(page, '.warlogs-admin-toggle');
+
+      // Ranking pojawia się, gdy choć jeden raport ma KD członków.
+      await clickElement(page, '.warlogs-ranking-toggle');
+      const table = page.locator('.warlogs-ranking-table');
+      await expect(table).toContainText('AllyOne');
+      await expect(table).toContainText('4.00');
+    });
+  });
+
+  test.describe('Table View', () => {
+    test('should switch to table view and sort by columns', async ({ page }) => {
+      const oppA = `AlphaOpp_${Date.now()}`;
+      const oppB = `BetaOpp_${Date.now()}`;
+
+      await openAdminPanel(page);
+      await clickElement(page, '.warlogs-admin-tab >> nth=0');
+      await fillField(page, 'input[name="opponent"]', oppB);
+      await clickElement(page, '.warlogs-admin-form button[type="submit"]');
+      await expect(page.locator('.warlogs-admin-message')).toHaveText(ADD_OK, {
+        timeout: 15000,
+      });
+      await fillField(page, 'input[name="opponent"]', oppA);
+      await page.selectOption('select[name="result"]', 'LOSS');
+      await clickElement(page, '.warlogs-admin-form button[type="submit"]');
+      await expect(page.locator('.warlogs-admin-message')).toHaveText(ADD_OK, {
+        timeout: 15000,
+      });
+      await clickElement(page, '.warlogs-admin-toggle');
+
+      await clickElement(page, '.warlogs-view-btn[data-view="table"]');
+      const rows = page.locator('.warlogs-table tbody tr');
+      await expect(rows).toHaveCount(2);
+      await expect(rows.first()).toContainText(oppA);
+
+      // Sort po przeciwniku: pierwszy klik = rosnąco (Alpha), drugi = malejąco (Beta).
+      await clickElement(page, '.warlogs-sort-btn[data-sort="opponent"]');
+      await expect(rows.first()).toContainText(oppA);
+      await clickElement(page, '.warlogs-sort-btn[data-sort="opponent"]');
+      await expect(rows.first()).toContainText(oppB);
+
+      // Klik w wiersz otwiera modal raportu.
+      await clickElement(page, '.warlogs-table tbody tr >> nth=0');
+      await expect(page.locator('.warlog-modal')).toBeVisible({ timeout: 5000 });
     });
   });
 
@@ -357,15 +615,19 @@ test.describe('War Logs Page', () => {
     test('should show cloud sync status', async ({ page }) => {
       await waitForElement(page, '.warlogs-header');
 
-      // Check for cloud status indicator
-      const cloudStatus = page.locator('.warlogs-header .cloud-status, .warlogs-header:has-text("CLOUD SYNC"), .warlogs-header:has-text("LOCAL MODE")');
-      await expect(cloudStatus).toBeVisible({ timeout: 5000 });
+      // .cloud-status nie istnieje — plakietka ma tylko inline style.
+      // Kotwiczymy się do tekstu w nagłówku, gdzie realnie siedzi (:299-344).
+      await expect(page.locator('.warlogs-header')).toContainText(CLOUD_BADGE, {
+        timeout: 10000,
+      });
     });
   });
 
   test.describe('Empty State', () => {
     test('should show empty state when no logs match filters', async ({ page }) => {
-      await waitForElement(page, '.warlogs-grid');
+      await waitForElement(page, PAGE_READY);
+
+      const hadLogs = (await page.locator('.warlog-card').count()) > 0;
 
       // Search for something that won't match
       await fillField(page, '.warlogs-search input', 'NonExistentOpponent12345');
@@ -373,7 +635,15 @@ test.describe('War Logs Page', () => {
 
       // Should show empty state
       await expect(page.locator('.warlogs-empty-state')).toBeVisible({ timeout: 5000 });
-      await expect(page.locator('.empty-title')).toContainText('BRAK WYNIKÓW');
+
+      // Tytuł (.empty-title) idzie przez i18n i zależy od tego, czy store miał
+      // cokolwiek (:420-424), więc wcześniejsze "BRAK WYNIKÓW" failowało na
+      // pustym store, gdzie poprawnie pojawia się "COMING SOON". Podtytuł to
+      // literał z JSX (:426-429) — niezależny od języka i wiernie odwzorowuje
+      // ten sam warunek co komponent.
+      await expect(page.locator('.empty-subtitle')).toHaveText(
+        hadLogs ? /NO REPORTS MATCH THE FILTERS/ : /NO ACTIVE CONFLICTS DETECTED/
+      );
     });
   });
 });

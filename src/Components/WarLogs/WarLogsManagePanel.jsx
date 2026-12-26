@@ -9,13 +9,15 @@
  * Propsy:
  *   cloudReady, showAdminPanel/setShowAdminPanel, adminTab/setAdminTab,
  *   form/setForm, adminMessage, logs, resultOptions,
+ *   editingId/onEdit/onCancelEdit, lastSavedLog,
+ *   onImageUpload/onImagePaste/imageUploading/imageUploadError,
  *   handleAddLog, handleRemoveLog
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
-import { Shield, Plus, Trash2 } from 'lucide-react';
+import { Shield, Plus, Trash2, Pencil } from 'lucide-react';
 
 const WarLogsManagePanel = ({
   cloudReady,
@@ -28,10 +30,35 @@ const WarLogsManagePanel = ({
   adminMessage,
   logs,
   resultOptions,
+  editingId,
+  onEdit,
+  onCancelEdit,
+  lastSavedLog,
+  onImageUpload,
+  onImagePaste,
+  imageUploading,
+  imageUploadError,
   handleAddLog,
   handleRemoveLog,
 }) => {
   const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+
+  // Ten sam kształt co lokalny plik src/data/warLogs.json — da się wkleić
+  // lokalnie bez zmian.
+  const savedJson = lastSavedLog
+    ? JSON.stringify({ logs: [lastSavedLog] }, null, 2)
+    : '';
+
+  const handleCopyJson = async () => {
+    try {
+      await navigator.clipboard.writeText(savedJson);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (e) {
+      /* clipboard zablokowany — tekst zostaje widoczny do zaznaczenia */
+    }
+  };
 
   return (
     <div className="warlogs-admin-section">
@@ -190,8 +217,30 @@ const WarLogsManagePanel = ({
                     onChange={(e) =>
                       setForm({ ...form, img: e.target.value })
                     }
+                    onPaste={onImagePaste}
                     placeholder="https://..."
                   />
+                  <div className="warlogs-img-upload">
+                    <label className="warlogs-upload-btn">
+                      {imageUploading ? "WYSYŁANIE..." : "WGRYJ ZDJĘCIE"}
+                      <input
+                        id="warlog-img-upload"
+                        name="imgFile"
+                        type="file"
+                        accept="image/*"
+                        onChange={onImageUpload}
+                        disabled={imageUploading}
+                      />
+                    </label>
+                    <span className="warlogs-upload-hint">
+                      albo wklej zrzut ekranu (Ctrl+V) w polu powyżej
+                    </span>
+                    {imageUploadError && (
+                      <span className="warlogs-upload-error">
+                        Nie udało się wysłać zdjęcia ({imageUploadError})
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="warlogs-form-group flex-2">
                   <label htmlFor="warlog-video">LINK DO NAGRANIA (YouTube / Medal.tv / Discord)</label>
@@ -242,11 +291,16 @@ const WarLogsManagePanel = ({
 
               <button type="submit" className="warlogs-admin-submit">
                 <Plus size={14} />
-                DODAJ RAPORT
+                {editingId != null ? "ZAPISZ ZMIANY" : "DODAJ RAPORT"}
               </button>
-
-              {adminMessage && (
-                <div className="warlogs-admin-message">{adminMessage}</div>
+              {editingId != null && (
+                <button
+                  type="button"
+                  className="warlogs-admin-cancel"
+                  onClick={onCancelEdit}
+                >
+                  ANULUJ EDYCJĘ
+                </button>
               )}
             </form>
           )}
@@ -267,15 +321,50 @@ const WarLogsManagePanel = ({
                         {log.date} • {log.result || "N/A"}
                       </span>
                     </div>
-                    <button
-                      className="warlogs-admin-remove-btn"
-                      onClick={() => handleRemoveLog(log.id)}
-                    >
-                      <Trash2 size={12} />
-                    </button>
+                    <div className="warlogs-admin-item-actions">
+                      <button
+                        className="warlogs-admin-edit-btn"
+                        onClick={() => onEdit(log)}
+                        aria-label="Edytuj raport"
+                      >
+                        <Pencil size={12} />
+                      </button>
+                      <button
+                        className="warlogs-admin-remove-btn"
+                        onClick={() => handleRemoveLog(log.id)}
+                        aria-label="Usuń raport"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
+            </div>
+          )}
+
+          {/* Komunikat jest poza zakładkami: usunięcie dzieje się na
+              "LIŚCIE", a wcześniej komunikat żył tylko w formularzu
+              "DODAJ RAPORT", więc admin nie widział potwierdzenia. */}
+          {adminMessage && (
+            <div className="warlogs-admin-message">{adminMessage}</div>
+          )}
+
+          {lastSavedLog && (
+            <div className="warlogs-admin-json">
+              <div className="warlogs-admin-json-head">
+                <span>
+                  JSON RAPORTU — wklej lokalnie do src/data/warLogs.json
+                </span>
+                <button
+                  type="button"
+                  className="warlogs-admin-copy"
+                  onClick={handleCopyJson}
+                >
+                  {copied ? 'SKOPIOWANO' : 'KOPIUJ'}
+                </button>
+              </div>
+              <pre className="warlogs-admin-json-code">{savedJson}</pre>
             </div>
           )}
         </motion.div>

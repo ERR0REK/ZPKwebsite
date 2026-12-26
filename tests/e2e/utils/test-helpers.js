@@ -54,6 +54,16 @@ async function navigateTo(page, path) {
 async function loginViaDiscord(page, options = {}) {
   const { isAdmin = false, isDevMember = false } = options;
 
+  // Świeżo utworzona strona w Playwright wciąż stoi na about:blank, a Chromium
+  // blokuje dostęp do localStorage dla dokumentu bez originu. Bez tej navigacji
+  // page.evaluate poniżej rzuca "SecurityError: Access is denied for this
+  // document" i każdy testcase umiera w beforeEach, zanim dotrze do jakiegokolwiek
+  // selektora. Warunek http() zamiast bezwarunkowego goto zachowuje URL testom,
+  // które nawigują przed zalogowaniem; baseURL bierze się z playwright.config.js:22.
+  if (!page.url().startsWith('http')) {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+  }
+
   // For E2E tests, we'll inject a valid session directly
   // since we can't easily automate Discord OAuth in CI
   await page.evaluate((sessionData) => {
@@ -124,10 +134,19 @@ async function fillField(page, selector, value) {
 }
 
 /**
- * Click with force if needed
+ * Click an element after centering it in the viewport.
+ *
+ * Bez `force: true`: force pomija sprawdzenie, czy klik naprawdę trafia w ten
+ * element, więc kliknięcie w przycisk przykryty przyklejonym navbar (góra)
+ * albo toastem prywatności (dół, z-index 9999) po cichu szło w nakładkę
+ * i test nic nie robił. Centrowanie trzyma cel z dala od obu nakładek.
  */
 async function clickElement(page, selector, options = {}) {
-  await page.locator(selector).click({ force: true, ...options });
+  const target = page.locator(selector);
+  await target.evaluate((el) =>
+    el.scrollIntoView({ block: 'center', inline: 'nearest' })
+  );
+  await target.click(options);
 }
 
 /**

@@ -68,6 +68,8 @@
       "kosRemoved": "KOS TARGET REMOVED",
       "factionAdded": "CLAN ADDED TO KOS",
       "warReport": "WAR REPORT",
+      "warRemoved": "WAR REPORT REMOVED",
+      "warUpdated": "WAR REPORT UPDATED",
       "announcement": "ANNOUNCEMENT",
       "empty": "NO ACTIVITY — SYSTEM ON STANDBY",
       "loading": "FETCHING ACTIVITY FROM CLOUD..."
@@ -595,7 +597,7 @@
           {
             "type": "security",
             "title": "Session: single TTL validation everywhere",
-            "description": "Session moved into one module (vault) — save, read and validity (12h TTL) in one place. SecurityLayer no longer bypasses TTL on the F12/inspect block: an expired session no longer grants the bypass."
+            "description": "Session moved into one module (vault) — save, read and validity (7-day TTL) in one place. SecurityLayer no longer bypasses TTL on the F12/inspect block: an expired session no longer grants the bypass."
           },
           {
             "type": "bugfix",
@@ -753,7 +755,7 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "Global session expiry (12h)",
+            "title": "Global session expiry (7 days)",
             "description": "New global session context (SessionContext) — an expired session is detected and removed automatically (1s ticker), without waiting for a visit to KOS/WarLogs. The avatar badge, timer, and admin button disappear live, and AuthGuard and DevGuard now enforce the TTL on the dev site as well."
           },
           {
@@ -826,7 +828,7 @@
           {
             "type": "feature",
             "title": "User badge: avatar + session timer",
-            "description": "The navbar now shows the Discord avatar, a live countdown of session expiry (12h), and a global realtime status pill (LIVE/STANDBY)."
+            "description": "The navbar now shows the Discord avatar, a live countdown of session expiry (7 days), and a global realtime status pill (LIVE/STANDBY)."
           },
           {
             "type": "feature",
@@ -1523,7 +1525,7 @@
           {
             "type": "security",
             "title": "Discord login with anti-CSRF protection",
-            "description": "OAuth state (nonce) parameter — a pasted URL with someone else's token cannot log you in. Session lives in one module with 12h TTL validation on every path."
+            "description": "OAuth state (nonce) parameter — a pasted URL with someone else's token cannot log you in. Session lives in one module with 7-day TTL validation on every path."
           },
           {
             "type": "feature",
