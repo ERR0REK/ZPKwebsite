@@ -44,6 +44,10 @@ const STORE_NAME = "zpk-kos";
 const LEGACY_KEY = "targets"; // stary pojedynczy klucz (migracja)
 const PREFIX = "targets/"; // prefiks wpisów
 const MAX_TARGET_SIZE = 50 * 1024; // 50 KB na pojedynczy cel
+const ARCHIVE_PREFIX = "archive/"; // archiwum usuniętych celów (można przywrócić)
+
+// Klucz wpisu archiwum — ten sam schemat co cele, inny prefiks.
+const archiveEntryKey = (type, name) => `${ARCHIVE_PREFIX}${type}/${encodeURIComponent(name)}`;
 
 // Kanał realtime (Ably) — powiadomienia o zmianach w liście KOS.
 // Wymaga zmiennej ABLY_API_KEY (klucz ROOT) w panelu Netlify.
@@ -91,15 +95,30 @@ const KOS_ENTRIES = {
 };
 
 // Składa wpisy w odpowiedź API — grupa po typie (z klucza), posortowane po nazwie.
-const groupTargets = (entries) => {
+const groupTargets = (entries, prefix = PREFIX) => {
   const personal = [];
   const factions = [];
   for (const e of entries) {
-    if (e.key.startsWith(`${PREFIX}personal/`)) personal.push(e.data);
-    else if (e.key.startsWith(`${PREFIX}faction/`)) factions.push(e.data);
+    if (e.key.startsWith(`${prefix}personal/`)) personal.push(e.data);
+    else if (e.key.startsWith(`${prefix}faction/`)) factions.push(e.data);
   }
   const byName = (a, b) => String(a.name || "").localeCompare(String(b.name || ""));
   return { personal: personal.sort(byName), factions: factions.sort(byName) };
+};
+
+// Definicja entry-store'a archiwum (te same bloby, prefiks archive/)
+const KOS_ARCHIVE_ENTRIES = {
+  storeName: STORE_NAME,
+  prefix: ARCHIVE_PREFIX,
+  legacyKey: null,
+  seed: null,
+  toEntries: () => [],
+};
+
+// Archiwum usuniętych celów: { personal: [...], factions: [...] }
+const readArchived = async (event) => {
+  const { entries } = await readEntryStore(event, KOS_ARCHIVE_ENTRIES);
+  return groupTargets(entries, ARCHIVE_PREFIX);
 };
 
 // Sanity check celu — chroni magazyn przed śmieciowymi danymi.
@@ -119,7 +138,7 @@ exports.handler = async (event) => {
     // ==================== GET (odczyt dla wszystkich) ====================
     if (event.httpMethod === "GET") {
       const { entries } = await readEntryStore(event, KOS_ENTRIES);
-      return json(200, { ok: true, ...groupTargets(entries) }, {}, event);
+      return json(200, { ok: true, ...groupTargets(entries), archived: await readArchived(event) }, {}, event);
     }
 
     // ============ Zabezpieczenia dla POST / DELETE ============
@@ -167,6 +186,12 @@ exports.handler = async (event) => {
       if (!existing) {
         return json(404, { ok: false, error: "NOT_FOUND" }, {}, event);
       }
+      // Zamiast trwałego kasowania — cel trafia do archiwum (można przywrócić).
+      await writeEntry(store, archiveEntryKey(type, name), {
+        ...existing.data,
+        archivedAt: Date.now(),
+        archivedBy: (admin.user && admin.user.username) || null,
+      });
       await removeEntry(store, key);
       await publishUpdate(type, "removed", name);
       await audit("kos.remove", `${type}: ${name}`, admin.user);
@@ -177,8 +202,41 @@ exports.handler = async (event) => {
       return json(200, { ok: true, ...groupTargets(entries.filter((e) => e.key !== key)) }, {}, event);
     }
 
-    // 3. POST — dodaj/aktualizuj cel
+    // 3. POST — dodaj/aktualizuj cel albo przywróć z archiwum (restore: true)
     if (event.httpMethod === "POST") {
+      if (body.restore === true) {
+        if (typeof name !== "string" || name.trim() === "") {
+          return json(400, { ok: false, error: "MISSING_NAME" }, {}, event);
+        }
+        const store = await resolveStore(event, STORE_NAME, LEGACY_KEY, kosSeed);
+        const aKey = archiveEntryKey(type, name);
+        const archived = await readEntry(store, aKey);
+        if (!archived) {
+          return json(404, { ok: false, error: "NOT_FOUND" }, {}, event);
+        }
+        // Usuń metadane archiwum — cel wraca do listy w oryginalnym kształcie.
+        const restored = { ...(archived.data || {}) };
+        delete restored.archivedAt;
+        delete restored.archivedBy;
+        const key = entryKey(type, name);
+        let res = await writeEntry(store, key, restored, { onlyIfNew: true });
+        if (!res.modified) {
+          const existing = await readEntry(store, key);
+          if (existing) {
+            res = await writeEntry(store, key, restored, { onlyIfMatch: existing.etag });
+          } else {
+            res = await writeEntry(store, key, restored, { onlyIfNew: true });
+          }
+        }
+        if (!res.modified) {
+          return json(409, { ok: false, error: "CONFLICT" }, {}, event);
+        }
+        await removeEntry(store, aKey);
+        await publishUpdate(type, "added", name);
+        await audit("kos.restore", `${type}: ${name}`, admin.user);
+        const { entries } = await readEntryStore(event, KOS_ENTRIES);
+        return json(200, { ok: true, ...groupTargets(entries), archived: await readArchived(event) }, {}, event);
+      }
       if (!isValidTarget(target, type)) {
         return json(400, { ok: false, error: "INVALID_TARGET" }, {}, event);
       }

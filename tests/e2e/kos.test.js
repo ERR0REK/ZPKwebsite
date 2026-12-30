@@ -54,6 +54,67 @@ test.describe('KOS Page', () => {
       });
     });
 
+    test('should search by reason text', async ({ page }) => {
+      await waitForElement(page, '.kos-grid');
+
+      // Seed: ggxEyx10 ma w powodzie słowo "sojuszników"
+      await fillField(page, '.search-box input', 'sojuszników');
+      await page.waitForTimeout(500);
+
+      const names = await page.locator('.target-name').allTextContents();
+      expect(names).toContain('ggxEyx10');
+      expect(names).not.toContain('Kerainff');
+    });
+
+    test('should filter by reason', async ({ page }) => {
+      await waitForElement(page, '.kos-grid');
+
+      // Wszystkie cele z seedu mają własny powód
+      await page.selectOption('.reason-filter-select', 'custom');
+      await page.waitForTimeout(300);
+      expect(await page.locator('.kos-card').count()).toBeGreaterThan(0);
+
+      // Gotowy powód, którego nikt nie ma → brak wyników
+      await page.selectOption('.reason-filter-select', 'reasonExploit');
+      await page.waitForTimeout(300);
+      await expect(page.locator('.no-results').first()).toBeVisible();
+
+      // Powrót do wszystkich powodów
+      await page.selectOption('.reason-filter-select', 'all');
+      await page.waitForTimeout(300);
+      expect(await page.locator('.kos-card').count()).toBeGreaterThan(0);
+    });
+
+    test('should focus search field with slash key', async ({ page }) => {
+      await waitForElement(page, '.kos-grid');
+      await page.evaluate(() => {
+        if (document.activeElement) document.activeElement.blur();
+      });
+
+      await page.keyboard.press('/');
+      await expect(page.locator('#kos-search')).toBeFocused();
+
+      // W polu "/" wpisuje znak, nie przechwytuje klawisza
+      await page.keyboard.type('/');
+      await expect(page.locator('#kos-search')).toHaveValue('/');
+    });
+
+    test('should filter targets without evidence', async ({ page }) => {
+      await waitForElement(page, '.kos-grid');
+
+      // Seed: Kerainff ma dowody, ggxEyx10 nie ma
+      await clickElement(page, '.no-evidence-btn');
+      await page.waitForTimeout(500);
+      const names = await page.locator('.target-name').allTextContents();
+      expect(names).toContain('ggxEyx10');
+      expect(names).not.toContain('Kerainff');
+
+      // Wylaczenie filtra przywraca wszystkie cele
+      await clickElement(page, '.no-evidence-btn');
+      await page.waitForTimeout(500);
+      expect(await page.locator('.target-name').allTextContents()).toContain('Kerainff');
+    });
+
     test('should filter by personal targets', async ({ page }) => {
       await waitForElement(page, '.kos-grid');
 
@@ -97,6 +158,19 @@ test.describe('KOS Page', () => {
       // Should show both personal and faction targets
       const cards = await page.locator('.kos-card').count();
       expect(cards).toBeGreaterThan(0);
+    });
+  });
+
+  test.describe('Stats', () => {
+    test('should show extended KOS stats', async ({ page }) => {
+      await waitForElement(page, '.kos-grid');
+
+      await expect(page.locator('.stat-label:has-text("W_ARCHIWUM")')).toBeVisible();
+      await expect(page.locator('.stat-label:has-text("DODANE_30_DNI")')).toBeVisible();
+      await expect(page.locator('.stat-label:has-text("GŁÓWNY_POWÓD")')).toBeVisible();
+
+      // W seedzie wszystkie powody są własne
+      await expect(page.locator('.stat-item:has-text("GŁÓWNY_POWÓD") .stat-value')).toContainText('WŁASNY');
     });
   });
 
@@ -209,6 +283,36 @@ test.describe('KOS Page', () => {
 
       await expect(page.locator('.intel-modal')).not.toBeVisible({ timeout: 2000 });
     });
+
+    test('should copy dossier and open dossier from target link', async ({ page }) => {
+      await waitForElement(page, '.kos-grid');
+      await page.locator('.view-details-btn').first().click({ force: true });
+
+      await expect(page.locator('.intel-modal')).toBeVisible();
+      const name = (await page.locator('.intel-title').textContent()).trim();
+
+      // Otwarte dossier trafia do adresu (#/kos?target=Nazwa)
+      await expect(page).toHaveURL(/target=/);
+
+      // Kopiuj dossier
+      await page.locator('.dossier-copy-btn').first().click();
+      await expect(page.locator('.dossier-copy-btn.copied')).toHaveCount(1, { timeout: 2000 });
+
+      // Kopiuj link
+      await page.locator('.dossier-copy-btn').nth(1).click();
+      await expect(page.locator('.dossier-copy-btn.copied')).toHaveCount(1, { timeout: 2000 });
+
+      // Zamkniecie usuwa parametr z adresu
+      await page.locator('.close-intel-btn').first().click({ force: true });
+      await expect(page.locator('.intel-modal')).not.toBeVisible({ timeout: 2000 });
+      await expect(page).not.toHaveURL(/target=/);
+
+      // Link z adresu otwiera dossier po wejsciu na strone
+      await navigateTo(page, `/kos?target=${encodeURIComponent(name)}`);
+      await waitForAppLoad(page);
+      await expect(page.locator('.intel-modal')).toBeVisible({ timeout: 5000 });
+      await expect(page.locator('.intel-title')).toHaveText(name);
+    });
   });
 
   test.describe('Evidence View', () => {
@@ -319,6 +423,94 @@ test.describe('KOS Page', () => {
       expect(targetExists).toBe(true);
     });
 
+    test('should edit target and show target JSON', async ({ page }) => {
+      await waitForElement(page, '.kos-grid');
+      await clickElement(page, '.manage-btn:not(.manage-btn-locked)');
+
+      const firstItem = page.locator('.manage-item').first();
+      await expect(firstItem).toBeVisible({ timeout: 5000 });
+      const targetName = (await firstItem.locator('.manage-item-name').textContent()).trim();
+
+      // Wejście w edycję — formularz wypełniony nazwą celu, nazwa tylko do odczytu
+      await firstItem.locator('.manage-edit-btn').click();
+      const nameInput = page.locator('#kos-target-name');
+      await expect(nameInput).toHaveValue(targetName);
+      await expect(nameInput).toHaveAttribute('readonly', '');
+      await expect(page.locator('.manage-add-btn')).toContainText('ZAPISZ ZMIANY');
+
+      // Zapis zmian — komunikat i JSON celu
+      await clickElement(page, '.manage-add-btn');
+      await expect(page.locator('.kos-admin-message')).toBeVisible({ timeout: 10000 });
+      const json = page.locator('.manage-json-code');
+      await expect(json).toBeVisible();
+      const jsonText = await json.textContent();
+      const parsed = JSON.parse(jsonText);
+      const list = parsed.personal || parsed.factions;
+      expect(Array.isArray(list)).toBe(true);
+      expect(list[0].name).toBe(targetName);
+    });
+
+    test('should save created and updated dates on target and show them in dossier', async ({ page }) => {
+      await waitForElement(page, '.kos-grid');
+      await clickElement(page, '.manage-btn:not(.manage-btn-locked)');
+      await expect(page.locator('.manage-item').first()).toBeVisible({ timeout: 5000 });
+
+      const testName = `DateTarget_${Date.now()}`;
+      await fillField(page, '#kos-target-name', testName);
+      await clickElement(page, '.manage-add-btn');
+      await expect(page.locator('.manage-json-code')).toContainText(testName, { timeout: 10000 });
+
+      const firstJson = JSON.parse(await page.locator('.manage-json-code').textContent());
+      const created = (firstJson.personal || firstJson.factions)[0];
+      expect(created.name).toBe(testName);
+      expect(created.createdAt).toBeGreaterThan(0);
+      expect(created.updatedAt).toBe(created.createdAt);
+
+      // Edycja: updatedAt rośnie, createdAt zostaje
+      await page.waitForTimeout(50);
+      await page.locator(`.manage-item:has-text("${testName}") .manage-edit-btn`).click();
+      await clickElement(page, '.manage-add-btn');
+      await expect(page.locator('.manage-add-btn')).toContainText('DODAJ CEL', { timeout: 10000 });
+      const updated = (await page.locator('.manage-json-code').textContent());
+      const updatedJson = JSON.parse(updated);
+      const edited = (updatedJson.personal || updatedJson.factions)[0];
+      expect(edited.createdAt).toBe(created.createdAt);
+      expect(edited.updatedAt).toBeGreaterThan(created.updatedAt);
+
+      // Dossier celu pokazuje datę dodania
+      await clickElement(page, '.close-intel-btn');
+      await fillField(page, '.search-box input', testName);
+      await page.waitForTimeout(500);
+      await page.locator('.view-details-btn').first().click({ force: true });
+      await expect(page.locator('.intel-modal')).toBeVisible({ timeout: 5000 });
+      await expect(page.locator('.intel-item:has-text("DATA DODANIA")')).toBeVisible();
+    });
+
+    test('should archive removed target and restore it', async ({ page }) => {
+      await waitForElement(page, '.kos-grid');
+      await clickElement(page, '.manage-btn:not(.manage-btn-locked)');
+      await expect(page.locator('.manage-item').first()).toBeVisible({ timeout: 5000 });
+
+      const testName = `ArchiveTarget_${Date.now()}`;
+      await fillField(page, '#kos-target-name', testName);
+      await clickElement(page, '.manage-add-btn');
+      await expect(page.locator(`.manage-item:has-text("${testName}")`)).toBeVisible({ timeout: 10000 });
+
+      // Usunięcie przenosi cel do archiwum
+      await page.locator(`.manage-item:has-text("${testName}") .manage-remove-btn`).click();
+      await page.waitForTimeout(500);
+      await clickElement(page, '.manage-tab:has-text("ARCHIWUM")');
+      const archivedItem = page.locator(`.manage-item:has-text("${testName}")`);
+      await expect(archivedItem).toBeVisible({ timeout: 5000 });
+
+      // Przywrócenie wraca na listę i znika z archiwum
+      await archivedItem.locator('.manage-restore-btn').click();
+      await expect(page.locator(`.manage-item:has-text("${testName}")`)).toHaveCount(0, { timeout: 5000 });
+
+      await clickElement(page, '.manage-tab:has-text("OSOBY")');
+      await expect(page.locator(`.manage-item:has-text("${testName}")`)).toBeVisible({ timeout: 5000 });
+    });
+
     test('should add new faction target with intel', async ({ page }) => {
       await waitForElement(page, '.kos-grid');
       await clickElement(page, '.manage-btn:not(.manage-btn-locked)');
@@ -367,6 +559,30 @@ test.describe('KOS Page', () => {
       // Confirm removal
       await page.waitForTimeout(500);
       await waitForToast(page, 'usunięty', 10000);
+    });
+
+    test('should show clan intel on target card', async ({ page }) => {
+      await waitForElement(page, '.kos-grid');
+      await clickElement(page, '.manage-btn:not(.manage-btn-locked)');
+      await clickElement(page, '.manage-tab:has-text("KLAN")');
+
+      const testName = `IntelClan_${Date.now()}`;
+      await fillField(page, '#kos-target-name', testName);
+      await fillField(page, '#kos-target-leaders', 'Lider1, Lider2');
+      await fillField(page, '#kos-target-allies', 'SojuszTest');
+      await fillField(page, '#kos-target-firepower', 'HEAVY');
+      await clickElement(page, '.manage-add-btn');
+      await expect(page.locator('.manage-json-code')).toContainText(testName, { timeout: 10000 });
+
+      await clickElement(page, '.close-intel-btn');
+      await clickElement(page, '.filter-btn:has-text("KLAN")');
+      await page.waitForTimeout(500);
+
+      const card = page.locator(`.kos-card:has-text("${testName}")`);
+      await expect(card).toBeVisible({ timeout: 5000 });
+      await expect(card.locator('.card-intel')).toContainText('Lider1, Lider2');
+      await expect(card.locator('.card-intel')).toContainText('SojuszTest');
+      await expect(card.locator('.card-intel')).toContainText('HEAVY');
     });
 
     test('should rehost Discord images to Catbox on add', async ({ page }) => {

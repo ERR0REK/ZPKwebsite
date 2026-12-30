@@ -117,11 +117,19 @@
   "kos": {
     "title": "KOS DATABASE",
     "subtitle": "Official watchlist of individuals and entities posing a threat to Zjednoczona Polska Korona.",
-    "search": "SEARCH BY NAME...",
+    "search": "SEARCH BY NAME, REASON, CLAN...",
     "reasonLabel": "REASON",
+    "noEvidence": "NO EVIDENCE",
+    "reasonFilter": {
+      "label": "REASON FILTER",
+      "all": "ANY REASON",
+      "custom": "CUSTOM REASON"
+    },
     "viewDossier": "VIEW DOSSIER",
     "copyName": "COPY NAME",
     "copied": "COPIED",
+    "copyDossier": "COPY DOSSIER",
+    "copyLink": "COPY LINK",
     "sort": {
       "label": "SORT",
       "default": "DEFAULT",
@@ -138,7 +146,10 @@
     "stats": {
       "total": "ACTIVE_THREATS",
       "evidence": "RECORDED_EVIDENCE",
-      "monitored": "MONITORED_CLANS"
+      "monitored": "MONITORED_CLANS",
+      "archived": "ARCHIVED",
+      "recent": "ADDED_30_DAYS",
+      "topReason": "TOP_REASON"
     },
     "filters": {
       "all": "ALL",
@@ -169,6 +180,8 @@
     },
     "intel": {
       "robloxProfile": "ROBLOX PROFILE",
+      "addedDate": "DATE ADDED",
+      "updatedDate": "DATE CHANGED",
       "factionLeaders": "LEADERS",
       "allies": "ALLIES",
       "firepower": "FIREPOWER",
@@ -191,9 +204,19 @@
       "evidenceLabel": "EVIDENCE (one per line)",
       "evidenceHint": "image|/kos/plik.png or https://...\nyoutube|https://www.youtube.com/watch?v=...|Title\nmedal|https://medal.tv/clips/...|Title\ndiscord|https://discord.com/channels/...|Message title\nother|https://...|Title",
       "addBtn": "ADD TARGET",
+  "saveBtn": "SAVE CHANGES",
+  "edit": "EDIT",
+  "cancelEdit": "CANCEL EDIT",
+  "jsonTitle": "TARGET JSON — paste locally into src/data/kosTargets.json",
+  "jsonCopy": "COPY",
+  "jsonCopied": "COPIED",
       "listTitle": "STORED TARGETS",
       "empty": "No stored targets yet.",
       "remove": "REMOVE",
+      "restore": "RESTORE",
+      "archiveTab": "ARCHIVE",
+      "archiveTitle": "TARGET ARCHIVE",
+      "archiveEmpty": "The archive is empty.",
       "resetBtn": "RESET TO CODE DEFAULTS",
       "resetConfirm": "Reset the local KOS database to the code defaults? All locally added targets will be removed.",
       "adminOnly": "ADMIN ONLY",
@@ -206,8 +229,11 @@
       "cloudOffline": "LOCAL MODE — changes visible only in this browser",
       "msgAddedCloud": "ADDED: {{name}} → shared database (visible to all players).",
       "msgSavedLocal": "SAVED LOCALLY: {{name}} (cloud temporarily unavailable — other players won't see it).",
+  "msgUpdatedCloud": "UPDATED: {{name}} → shared database (visible to all players).",
       "msgRemovedCloud": "REMOVED: {{name}} → shared database.",
       "msgRemovedLocal": "REMOVED LOCALLY: {{name}} (cloud temporarily unavailable).",
+      "msgRestoredCloud": "RESTORED: {{name}} → shared database.",
+      "msgRestoredLocal": "RESTORED LOCALLY: {{name}}.",
       "rehostDone": "REHOSTED TO CATBOX: {{count}} Discord image(s) (permanent links).",
       "rehostFailed": "FAILED to rehost {{count}} image(s) (link expired?) — kept original URLs.",
       "pasteHint": "💡 Paste a screenshot straight from the clipboard (Ctrl+V) — it uploads to Catbox automatically. Discord links are rehosted to Catbox on add so they never expire.",

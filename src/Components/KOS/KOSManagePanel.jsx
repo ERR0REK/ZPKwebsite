@@ -13,7 +13,7 @@
  * - Wskaźnik trybu (cloud / local)
  */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import {
@@ -22,6 +22,8 @@ import {
     Wifi,
     Plus,
     Trash2,
+    Pencil,
+    RotateCcw,
     Upload,
     Loader2,
 } from 'lucide-react';
@@ -43,6 +45,13 @@ const KOSManagePanel = ({
     setManageTab,
     form,
     setForm,
+    editingName = null,
+    onEdit,
+    onCancelEdit,
+    lastSavedTarget = null,
+    archivedPersonal = [],
+    archivedFactions = [],
+    onRestore,
     personalTargets,
     factionTargets,
     handleAddTarget,
@@ -61,6 +70,29 @@ const KOSManagePanel = ({
 }) => {
     const { t } = useTranslation();
     const intervalRef = useRef(null);
+    const [copiedJson, setCopiedJson] = useState(false);
+
+    // Ten sam kształt co src/data/kosTargets.json (personal / factions) —
+    // da się wkleić lokalnie bez zmian.
+    const savedJson = lastSavedTarget
+        ? JSON.stringify(
+            lastSavedTarget.type === 'personal'
+                ? { personal: [lastSavedTarget.target] }
+                : { factions: [lastSavedTarget.target] },
+            null,
+            2
+        )
+        : '';
+
+    const handleCopyJson = async () => {
+        try {
+            await navigator.clipboard.writeText(savedJson);
+            setCopiedJson(true);
+            setTimeout(() => setCopiedJson(false), 1500);
+        } catch (e) {
+            /* schowek zablokowany — tekst zostaje widoczny do zaznaczenia */
+        }
+    };
 
     // Auto-refresh activity log when tab is active
     useEffect(() => {
@@ -81,6 +113,12 @@ const KOSManagePanel = ({
     }, [manageTab, fetchActivityLog]);
 
     const targets = manageTab === 'personal' ? personalTargets : factionTargets;
+
+    // Archiwum: oba typy celu, najnowsze usunięcia na górze
+    const archivedAll = [
+        ...(archivedPersonal || []).map((x) => ({ ...x, _type: 'personal' })),
+        ...(archivedFactions || []).map((x) => ({ ...x, _type: 'faction' })),
+    ].sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0));
 
     return (
         <motion.div
@@ -123,19 +161,19 @@ const KOSManagePanel = ({
             )}
 
             <div className="manage-tabs">
-                {['personal', 'faction', 'activity'].map((tab) => (
+                {['personal', 'faction', 'archive', 'activity'].map((tab) => (
                     <button
                         key={tab}
                         className={`manage-tab ${manageTab === tab ? 'active' : ''}`}
                         onClick={() => setManageTab(tab)}
                     >
-                        {t(`kos.filters.${tab}`)}
+                        {tab === 'archive' ? t('kos.manage.archiveTab') : t(`kos.filters.${tab}`)}
                     </button>
                 ))}
             </div>
 
             {/* Formularz i lista celów — tylko dla zakładek personal/faction */}
-            {manageTab !== 'activity' && (
+            {(manageTab === 'personal' || manageTab === 'faction') && (
                 <>
                     <form className="manage-form" onSubmit={handleAddTarget}>
                         <div className="manage-field">
@@ -147,6 +185,7 @@ const KOSManagePanel = ({
                                 value={form.name}
                                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                                 placeholder={t('kos.manage.namePlaceholder')}
+                                readOnly={editingName !== null}
                                 required
                             />
                         </div>
@@ -289,9 +328,20 @@ const KOSManagePanel = ({
                             className="manage-add-btn"
                             disabled={form.reasonMode === 'custom' && !form.customReason.trim()}
                         >
-                            <Plus size={14} />
-                            <span>{t('kos.manage.addBtn')}</span>
+                            {editingName !== null ? <Pencil size={14} /> : <Plus size={14} />}
+                            <span>
+                                {editingName !== null ? t('kos.manage.saveBtn') : t('kos.manage.addBtn')}
+                            </span>
                         </button>
+                        {editingName !== null && (
+                            <button
+                                type="button"
+                                className="manage-cancel-edit"
+                                onClick={onCancelEdit}
+                            >
+                                {t('kos.manage.cancelEdit')}
+                            </button>
+                        )}
                     </form>
 
                     <div className="manage-list">
@@ -305,6 +355,14 @@ const KOSManagePanel = ({
                                     <span className="manage-item-reason">{getReasonText(target)}</span>
                                     <button
                                         type="button"
+                                        className="manage-edit-btn"
+                                        onClick={() => onEdit && onEdit(target)}
+                                        title={t('kos.manage.edit')}
+                                    >
+                                        <Pencil size={14} />
+                                    </button>
+                                    <button
+                                        type="button"
                                         className="manage-remove-btn"
                                         onClick={() => handleRemoveTarget(target.name)}
                                         title={t('kos.manage.remove')}
@@ -315,7 +373,52 @@ const KOSManagePanel = ({
                             ))
                         )}
                     </div>
+
+                    {lastSavedTarget && (
+                        <div className="manage-json">
+                            <div className="manage-json-head">
+                                <span>{t('kos.manage.jsonTitle')}</span>
+                                <button
+                                    type="button"
+                                    className="manage-json-copy"
+                                    onClick={handleCopyJson}
+                                >
+                                    {copiedJson ? t('kos.manage.jsonCopied') : t('kos.manage.jsonCopy')}
+                                </button>
+                            </div>
+                            <pre className="manage-json-code">{savedJson}</pre>
+                        </div>
+                    )}
                 </>
+            )}
+
+            {/* Zakładka Archiwum — usunięte cele z możliwością przywrócenia */}
+            {manageTab === 'archive' && (
+                <div className="manage-list">
+                    <h4 className="manage-list-title">{t('kos.manage.archiveTitle')}</h4>
+                    {archivedAll.length === 0 ? (
+                        <p className="manage-empty">{t('kos.manage.archiveEmpty')}</p>
+                    ) : (
+                        archivedAll.map((target) => (
+                            <div key={`${target._type}-${target.name}`} className="manage-item">
+                                <span className="manage-item-name">{target.name}</span>
+                                <span className="manage-item-reason">
+                                    {target._type === 'faction' ? t('kos.filters.faction') : t('kos.filters.personal')}
+                                    {' • '}
+                                    {getReasonText(target)}
+                                </span>
+                                <button
+                                    type="button"
+                                    className="manage-restore-btn"
+                                    onClick={() => onRestore && onRestore(target, target._type)}
+                                    title={t('kos.manage.restore')}
+                                >
+                                    <RotateCcw size={14} />
+                                </button>
+                            </div>
+                        ))
+                    )}
+                </div>
             )}
 
             {/* Zakładka Aktywność — log operacji adminów */}
@@ -373,7 +476,7 @@ const KOSManagePanel = ({
                 </div>
             )}
 
-            {cloudReady !== true && manageTab !== 'activity' && (
+            {cloudReady !== true && (manageTab === 'personal' || manageTab === 'faction') && (
                 <button type="button" className="manage-reset-btn" onClick={handleResetLocal}>
                     {t('kos.manage.resetBtn')}
                 </button>

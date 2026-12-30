@@ -1,8 +1,9 @@
 /* src/Components/Pages/KOS.jsx */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import DOMPurify from 'dompurify';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import Navbar from '../Navbar/Navbar';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -27,7 +28,8 @@ import {
     Lock,
     Copy,
     Check,
-    ArrowUpDown
+    ArrowUpDown,
+    Filter
 } from 'lucide-react';
 import DecodedText from '../Shared/DecodedText';
 import kosTargets from '../../data/kosTargets.js';
@@ -44,6 +46,7 @@ const INITIAL_FACTION = 3;
 const STORAGE_PERSONAL = 'zpk_kos_personal';
 const STORAGE_FACTION = 'zpk_kos_faction';
 const STORAGE_HIDDEN = 'zpk_kos_hidden'; // nazwy celów usuniętych przez admina
+const STORAGE_ARCHIVE = 'zpk_kos_archive'; // lokalne archiwum usuniętych celów (bez chmury)
 
 const REASON_KEYS = [
     'reasonExploit',
@@ -55,6 +58,19 @@ const REASON_KEYS = [
     'reasonHate'
 ];
 
+// Pusty formularz panelu zarządzania (start + reset po zapisie / anulowaniu edycji).
+const EMPTY_FORM = {
+    name: '',
+    reasonMode: 'preset', // 'preset' | 'custom'
+    reasonKey: REASON_KEYS[0],
+    customReason: '',
+    robloxLink: '',
+    leaders: '',
+    allies: '',
+    firepower: '',
+    evidenceText: ''
+};
+
 // ============================================================================
 // ☁️ Stabilne referencje dla useCloudStore — obliczane RAZ na poziomie modułu.
 // Wcześniej seedData (nowy obiekt) i normalizeFn (nowa strzałka) powstawały
@@ -65,10 +81,19 @@ const REASON_KEYS = [
 // ============================================================================
 const STATIC_PERSONAL_TARGETS = Array.isArray(kosTargets.personal) ? kosTargets.personal : [];
 const STATIC_FACTION_TARGETS = Array.isArray(kosTargets.factions) ? kosTargets.factions : [];
-const KOS_CLOUD_SEED = { personal: STATIC_PERSONAL_TARGETS, factions: STATIC_FACTION_TARGETS };
+const EMPTY_ARCHIVE = { personal: [], factions: [] };
+const KOS_CLOUD_SEED = {
+    personal: STATIC_PERSONAL_TARGETS,
+    factions: STATIC_FACTION_TARGETS,
+    archived: EMPTY_ARCHIVE,
+};
 const KOS_NORMALIZE_FN = (res) => ({
     personal: Array.isArray(res.personal) ? res.personal : [],
     factions: Array.isArray(res.factions) ? res.factions : [],
+    archived: {
+        personal: Array.isArray(res.archived?.personal) ? res.archived.personal : [],
+        factions: Array.isArray(res.archived?.factions) ? res.archived.factions : [],
+    },
 });
 
 const EvidenceIcon = ({ type, size = 14 }) => {
@@ -117,6 +142,34 @@ const loadStored = (key, fallback) => {
     return [];
 };
 
+// Lokalne archiwum usuniętych celów (tryb bez chmury).
+const loadStoredArchive = () => {
+    try {
+        const raw = localStorage.getItem(STORAGE_ARCHIVE);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                return {
+                    personal: Array.isArray(parsed.personal) ? parsed.personal : [],
+                    factions: Array.isArray(parsed.factions) ? parsed.factions : [],
+                };
+            }
+        }
+    } catch (e) {
+        /* ignore corrupted storage */
+    }
+    return { personal: [], factions: [] };
+};
+
+const formatTargetDate = (ts) => {
+    if (!ts) return '—';
+    try {
+        return new Date(ts).toLocaleString('pl-PL');
+    } catch (e) {
+        return String(ts);
+    }
+};
+
 const parseEvidenceLines = (text) =>
     text
         .split('\n')
@@ -163,6 +216,18 @@ const parseEvidenceLines = (text) =>
         })
         .filter(Boolean);
 
+// Odwrotność parseEvidenceLines: cel → tekst do pola dowodów (tryb edycji).
+const serializeEvidence = (evidence) =>
+    (evidence || [])
+        .map((ev) => {
+            if (ev.type === 'image') return ev.src ? `image|${ev.src}` : '';
+            const url = ev.url || '';
+            if (!url) return '';
+            return `${ev.type}|${url}|${ev.title || ''}`;
+        })
+        .filter(Boolean)
+        .join('\n');
+
 // Przycisk kopiowania nazwy celu — 1 klik = nick w schowku.
 // Z fallbackiem dla przeglądarek bez navigator.clipboard (http).
 const CopyNameButton = ({ name }) => {
@@ -200,33 +265,52 @@ const CopyNameButton = ({ name }) => {
     );
 };
 
+// Link do dossier celu (HashRouter): #/kos?target=Nazwa
+const targetLink = (name) =>
+    `${window.location.origin}${window.location.pathname}#/kos?target=${encodeURIComponent(name)}`;
+
+// Kopiowanie do schowka z fallbackiem dla przeglądarek bez clipboard API.
+const copyToClipboard = async (text) => {
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch (err) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+    }
+};
+
 const KOS = () => {
     const { t } = useTranslation();
+    const [searchParams, setSearchParams] = useSearchParams();
     const [searchTerm, setSearchTerm] = useState('');
     const [activeFilter, setActiveFilter] = useState('all'); // all, personal, faction
     const [sortMode, setSortMode] = useState('default'); // default, name-asc, name-desc
+    const [reasonFilter, setReasonFilter] = useState('all'); // all, reasonKey..., custom
+    const [noEvidenceOnly, setNoEvidenceOnly] = useState(false); // tylko cele bez dowodów
+    const searchInputRef = useRef(null);
     const [selectedTarget, setSelectedTarget] = useState(null); // { type, ...target }
+    const [dossierCopied, setDossierCopied] = useState(''); // '' | 'dossier' | 'link'
     const [expandedReasons, setExpandedReasons] = useState({}); // cardKey -> bool
     const [showAll, setShowAll] = useState({ personal: false, faction: false });
     const [manageOpen, setManageOpen] = useState(false);
     const [manageTab, setManageTab] = useState('personal'); // personal, faction
     const [uploading, setUploading] = useState(false);
     const [uploadError, setUploadError] = useState('');
-    const [form, setForm] = useState({
-        name: '',
-        reasonMode: 'preset', // 'preset' | 'custom'
-        reasonKey: REASON_KEYS[0],
-        customReason: '',
-        robloxLink: '',
-        leaders: '',
-        allies: '',
-        firepower: '',
-        evidenceText: ''
-    });
+    const [form, setForm] = useState(EMPTY_FORM);
+    const resetForm = () => setForm({ ...EMPTY_FORM });
 
     const [adminMessage, setAdminMessage] = useState(''); // komunikat w panelu zarządzania
+    const [editingName, setEditingName] = useState(null); // nazwa celu w edycji (null = dodawanie)
+    const [lastSavedTarget, setLastSavedTarget] = useState(null); // { type, target } → JSON w panelu
     const [activityLog, setActivityLog] = useState([]); // log aktywności KOS
     const [loadingActivity, setLoadingActivity] = useState(false);
+    const [archivedTargets, setArchivedTargets] = useState(loadStoredArchive); // archiwum usuniętych celów
 
     const { session } = useSession();
 
@@ -348,6 +432,7 @@ const KOS = () => {
         mergeFn: (cloud, seed) => ({
             personal: mergeTargets(cloud.personal || [], seed.personal || [], hiddenNames),
             factions: mergeTargets(cloud.factions || [], seed.factions || [], hiddenNames),
+            archived: cloud.archived || EMPTY_ARCHIVE,
         }),
     });
 
@@ -372,7 +457,18 @@ const KOS = () => {
         if (!cloudData) return;
         setPersonalTargets(cloudData.personal || []);
         setFactionTargets(cloudData.factions || []);
-    }, [cloudData]);
+        // Archiwum z chmury tylko w trybie chmury; lokalnie żyje w localStorage.
+        if (cloudReady === true) {
+            setArchivedTargets(cloudData.archived || EMPTY_ARCHIVE);
+        }
+    }, [cloudData, cloudReady]);
+
+    // Zapis lokalnego archiwum (przywracanie celów usuniętych bez chmury)
+    useEffect(() => {
+        try {
+            localStorage.setItem(STORAGE_ARCHIVE, JSON.stringify(archivedTargets));
+        } catch (e) { /* ignore */ }
+    }, [archivedTargets]);
 
     // Zapis do localStorage (fallback offline)
     useEffect(() => {
@@ -404,6 +500,7 @@ const KOS = () => {
         e.preventDefault();
         if (!form.name.trim()) return;
         setAdminMessage('');
+        const isEdit = editingName !== null;
         const newName = form.name.trim();
         // Jeśli cel był wcześniej usunięty, przywróć go (usuń z ukrytych)
         setHiddenNames((prev) => prev.filter((n) => n !== newName));
@@ -446,12 +543,19 @@ const KOS = () => {
             };
         }
         const section = manageTab === 'personal' ? 'personal' : 'faction';
+        // Daty: createdAt zostaje z pierwotnego wpisu, updatedAt = teraz.
+        const sourceList = section === 'personal' ? personalTargets : factionTargets;
+        const existing = sourceList.find((x) => x.name === newName);
+        const now = Date.now();
+        newTarget.createdAt = (existing && existing.createdAt) || now;
+        newTarget.updatedAt = now;
         const applyLocal = () => {
             if (section === 'personal') {
                 setPersonalTargets((prev) => upsertTarget(prev, newTarget));
             } else {
                 setFactionTargets((prev) => upsertTarget(prev, newTarget));
             }
+            setLastSavedTarget({ type: section, target: newTarget });
         };
 
         // ☁️ Zapis do wspólnej chmury (Netlify Blobs) — jeśli dostępna
@@ -471,7 +575,7 @@ const KOS = () => {
                     applyLocal(); // natychmiastowy feedback; refetch uzgodni z chmurą
                     refreshCloud();
                     setAdminMessage(
-                        t('kos.manage.msgAddedCloud', { name: newName }) +
+                        t(isEdit ? 'kos.manage.msgUpdatedCloud' : 'kos.manage.msgAddedCloud', { name: newName }) +
                         (rehostNotice ? ' ' + rehostNotice : '')
                     );
                     // 📝 Log aktywności: dodano cel
@@ -502,28 +606,68 @@ const KOS = () => {
             setAdminMessage(t('kos.manage.msgSavedLocal', { name: newName }));
         }
 
+        setEditingName(null);
+        resetForm();
+    };
+
+    // Wczytuje cel do formularza — zapis nadpisze ten sam wpis (POST = upsert po nazwie).
+    const handleEditTarget = (target, type) => {
+        const section = type === 'faction' ? 'faction' : 'personal';
+        setManageTab(section);
+        setEditingName(target.name);
+        setAdminMessage('');
         setForm({
-            name: '',
-            reasonMode: 'preset',
-            reasonKey: REASON_KEYS[0],
-            customReason: '',
-            robloxLink: '',
-            leaders: '',
-            allies: '',
-            firepower: '',
-            evidenceText: ''
+            name: target.name,
+            reasonMode: target.reason ? 'custom' : 'preset',
+            reasonKey: REASON_KEYS.includes(target.reasonKey) ? target.reasonKey : REASON_KEYS[0],
+            customReason: target.reason || '',
+            robloxLink: target.robloxLink || '',
+            leaders: target.intel?.leaders || '',
+            allies: target.intel?.allies || '',
+            firepower: target.intel?.firepower || '',
+            evidenceText: serializeEvidence(target.evidence)
         });
     };
 
+    const handleCancelEdit = () => {
+        setEditingName(null);
+        resetForm();
+        setAdminMessage('');
+    };
+
+    // Zmiana zakładki porzuca edycję (formularz dotyczy innego typu celu).
+    const handleManageTabChange = (tab) => {
+        if (editingName !== null) {
+            setEditingName(null);
+            resetForm();
+        }
+        setManageTab(tab);
+    };
+
     const handleRemoveTarget = async (name) => {
+        if (editingName === name) {
+            setEditingName(null);
+            resetForm();
+        }
         // Zapamiętaj nazwę jako ukrytą, żeby cel nie wrócił po odświeżeniu
         setHiddenNames((prev) => (prev.includes(name) ? prev : [...prev, name]));
         const section = manageTab === 'personal' ? 'personal' : 'faction';
+        const removed = (section === 'personal' ? personalTargets : factionTargets).find((x) => x.name === name);
         const applyLocal = () => {
             if (section === 'personal') {
                 setPersonalTargets((prev) => prev.filter((x) => x.name !== name));
             } else {
                 setFactionTargets((prev) => prev.filter((x) => x.name !== name));
+            }
+            // Lokalne archiwum — usunięty cel można przywrócić z panelu.
+            if (removed) {
+                setArchivedTargets((prev) => ({
+                    ...prev,
+                    [section]: [
+                        ...(prev[section] || []).filter((x) => x.name !== name),
+                        { ...removed, archivedAt: Date.now() }
+                    ]
+                }));
             }
         };
 
@@ -570,30 +714,105 @@ const KOS = () => {
         applyLocal();
     };
 
+    // Przywrócenie celu z archiwum (chmura: POST restore; lokalnie: z listy archiwum).
+    const handleRestoreTarget = async (type, name) => {
+        const section = type === 'faction' ? 'faction' : 'personal';
+        setAdminMessage('');
+        // Przywrócony cel nie może zostać ukryty lokalnie
+        setHiddenNames((prev) => prev.filter((n) => n !== name));
+        const archivedList = (section === 'personal' ? archivedTargets.personal : archivedTargets.factions) || [];
+        const entry = archivedList.find((x) => x.name === name);
+        const applyRestoreLocal = () => {
+            if (!entry) return;
+            const restored = { ...entry };
+            delete restored.archivedAt;
+            delete restored.archivedBy;
+            if (section === 'personal') setPersonalTargets((prev) => upsertTarget(prev, restored));
+            else setFactionTargets((prev) => upsertTarget(prev, restored));
+            setArchivedTargets((prev) => ({
+                ...prev,
+                [section]: (prev[section] || []).filter((x) => x.name !== name)
+            }));
+        };
+
+        if (cloudReady) {
+            try {
+                const res = await fetch('/api/kos-store', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        access_token: session?.access_token,
+                        type: section,
+                        name,
+                        restore: true
+                    })
+                });
+                const data = await res.json();
+                if (res.ok && data && data.ok) {
+                    refreshCloud();
+                    setAdminMessage(t('kos.manage.msgRestoredCloud', { name }));
+                    return;
+                }
+            } catch (err) { /* chmura niedostępna → przywróć lokalnie */ }
+        }
+        applyRestoreLocal();
+        setAdminMessage(t('kos.manage.msgRestoredLocal', { name }));
+    };
+
     const handleResetLocal = () => {
         if (window.confirm(t('kos.manage.resetConfirm'))) {
             try {
                 localStorage.removeItem(STORAGE_PERSONAL);
                 localStorage.removeItem(STORAGE_FACTION);
                 localStorage.removeItem(STORAGE_HIDDEN);
+                localStorage.removeItem(STORAGE_ARCHIVE);
             } catch (e) { /* ignore */ }
             setHiddenNames([]);
+            setArchivedTargets({ personal: [], factions: [] });
             refreshCloud();
         }
     };
 
-    const matchesSearch = (target) =>
-        target.name.toLowerCase().includes(searchTerm.trim().toLowerCase());
+    // Szukanie: nazwa, powód (także klucz), dane klanu (liderzy, sojusz, siła).
+    const matchesSearch = (target) => {
+        const q = searchTerm.trim().toLowerCase();
+        if (!q) return true;
+        const reasonText = target.reason || (target.reasonKey ? t(`kos.reasons.${target.reasonKey}`) : '');
+        const haystack = [
+            target.name,
+            reasonText,
+            target.reasonKey || '',
+            target.intel?.leaders || '',
+            target.intel?.allies || '',
+            target.intel?.firepower || ''
+        ].join(' ').toLowerCase();
+        return haystack.includes(q);
+    };
+
+    // Filtr powodu: gotowy reasonKey albo 'custom' (własny tekst powodu).
+    const matchesReasonFilter = (target) => {
+        if (reasonFilter === 'all') return true;
+        if (reasonFilter === 'custom') return !!target.reason;
+        return target.reasonKey === reasonFilter;
+    };
+
+    // Filtr „bez dowodów”: cele, które nie mają żadnego dowodu.
+    const matchesEvidenceFilter = (target) =>
+        !noEvidenceOnly || !(target.evidence && target.evidence.length);
 
     const filteredPersonal = personalTargets.filter(
         (target) =>
             matchesSearch(target) &&
+            matchesReasonFilter(target) &&
+            matchesEvidenceFilter(target) &&
             (activeFilter === 'all' || activeFilter === 'personal')
     );
 
     const filteredFactions = factionTargets.filter(
         (target) =>
             matchesSearch(target) &&
+            matchesReasonFilter(target) &&
+            matchesEvidenceFilter(target) &&
             (activeFilter === 'all' || activeFilter === 'faction')
     );
 
@@ -625,11 +844,124 @@ const KOS = () => {
         0
     );
     const monitoredFactions = factionTargets.length;
+    const archivedCount = (archivedTargets.personal?.length || 0) + (archivedTargets.factions?.length || 0);
+    const recentCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const recentAdded = [...personalTargets, ...factionTargets].filter(
+        (target) => typeof target.createdAt === 'number' && target.createdAt >= recentCutoff
+    ).length;
+    // Najczęstszy powód wśród aktywnych celów (etykieta jak w filtrze powodu).
+    const topReason = (() => {
+        const counts = new Map();
+        [...personalTargets, ...factionTargets].forEach((target) => {
+            const label = target.reason
+                ? t('kos.reasonFilter.custom')
+                : target.reasonKey
+                    ? t(`kos.reasons.${target.reasonKey}`)
+                    : t('kos.reasons.reasonMissing');
+            counts.set(label, (counts.get(label) || 0) + 1);
+        });
+        let best = '—';
+        let bestCount = 0;
+        counts.forEach((count, label) => {
+            if (count > bestCount) {
+                best = label;
+                bestCount = count;
+            }
+        });
+        return best;
+    })();
 
     const resetVisibility = () => setShowAll({ personal: false, faction: false });
 
     const toggleReason = (cardKey) =>
         setExpandedReasons((prev) => ({ ...prev, [cardKey]: !prev[cardKey] }));
+
+    // Klawisz "/" ustawia kursor w wyszukiwarce (poza polami i otwartymi oknami).
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+            const el = document.activeElement;
+            const tag = el && el.tagName ? el.tagName.toLowerCase() : '';
+            if (tag === 'input' || tag === 'textarea' || tag === 'select' || (el && el.isContentEditable)) return;
+            if (selectedTarget || manageOpen) return;
+            e.preventDefault();
+            if (searchInputRef.current) searchInputRef.current.focus();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [selectedTarget, manageOpen]);
+
+    const openTarget = (target, sectionType) => {
+        setSelectedTarget({ type: sectionType, ...target });
+        // Adres z wybranym celem — można go skopiować i wysłać.
+        setSearchParams({ target: target.name }, { replace: true });
+    };
+
+    // setSearchParams idzie w transition — bez tej blokady efekt mógłby zdążyć
+    // ponownie otworzyć dossier, zanim URL straci parametr target.
+    const closedTargetRef = useRef(null);
+    const closeTarget = () => {
+        closedTargetRef.current = searchParams.get('target');
+        setSelectedTarget(null);
+        if (searchParams.has('target')) {
+            const next = new URLSearchParams(searchParams);
+            next.delete('target');
+            setSearchParams(next, { replace: true });
+        }
+    };
+
+    // Link #/kos?target=Nazwa otwiera dossier celu (także po odświeżeniu strony).
+    const targetParam = searchParams.get('target');
+    useEffect(() => {
+        if (!targetParam) {
+            closedTargetRef.current = null;
+            return;
+        }
+        if (closedTargetRef.current === targetParam) return;
+        const wanted = targetParam.trim().toLowerCase();
+        if (!wanted) return;
+        if (selectedTarget && String(selectedTarget.name).toLowerCase() === wanted) return;
+        const inPersonal = personalTargets.find((x) => String(x.name).toLowerCase() === wanted);
+        const inFaction = factionTargets.find((x) => String(x.name).toLowerCase() === wanted);
+        if (inPersonal) setSelectedTarget({ type: 'personal', ...inPersonal });
+        else if (inFaction) setSelectedTarget({ type: 'faction', ...inFaction });
+    }, [targetParam, personalTargets, factionTargets, selectedTarget]);
+
+    // Tekst dossieru do schowka (karta celu w formie czytelnej wiadomości).
+    const handleCopyDossier = async (kind) => {
+        if (!selectedTarget) return;
+        let text;
+        if (kind === 'link') {
+            text = targetLink(selectedTarget.name);
+        } else {
+            const lines = [];
+            lines.push(
+                `KOS — ${selectedTarget.type === 'faction' ? t('kos.filters.faction') : t('kos.filters.personal')}: ${selectedTarget.name}`
+            );
+            lines.push(`${t('kos.reasonLabel')}: ${getReasonText(selectedTarget)}`);
+            if (selectedTarget.type === 'faction') {
+                lines.push(`${t('kos.intel.factionLeaders')}: ${selectedTarget.intel?.leaders ?? '???'}`);
+                lines.push(`${t('kos.intel.allies')}: ${selectedTarget.intel?.allies ?? '???'}`);
+                lines.push(`${t('kos.intel.firepower')}: ${selectedTarget.intel?.firepower ?? 'UNKNOWN'}`);
+            }
+            if (selectedTarget.type === 'personal' && selectedTarget.robloxLink) {
+                lines.push(`${t('kos.intel.robloxProfile')}: ${selectedTarget.robloxLink}`);
+            }
+            const evidence = selectedTarget.evidence || [];
+            if (evidence.length) {
+                lines.push(`${t('kos.evidence.title')}:`);
+                evidence.forEach((ev) => {
+                    if (ev.type === 'image') lines.push(`- ${ev.src}`);
+                    else lines.push(`- ${getEvidenceTitle(ev)}: ${ev.url}`);
+                });
+            }
+            lines.push(`LINK: ${targetLink(selectedTarget.name)}`);
+            text = lines.join('\n');
+        }
+        await copyToClipboard(text);
+        setDossierCopied(kind);
+        setTimeout(() => setDossierCopied(''), 1500);
+    };
 
     const getReasonText = (target) => {
         if (target.reason) return target.reason; // custom reason (plain text)
@@ -814,6 +1146,22 @@ const KOS = () => {
                             {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                         </button>
                     )}
+                    {sectionType === 'faction' && (
+                        <div className="card-intel">
+                            <div className="info-row">
+                                <span className="info-label">{t('kos.intel.factionLeaders')}:</span>
+                                <span className="info-val">{target.intel?.leaders ?? '???'}</span>
+                            </div>
+                            <div className="info-row">
+                                <span className="info-label">{t('kos.intel.allies')}:</span>
+                                <span className="info-val">{target.intel?.allies ?? '???'}</span>
+                            </div>
+                            <div className="info-row">
+                                <span className="info-label">{t('kos.intel.firepower')}:</span>
+                                <span className="info-val">{target.intel?.firepower ?? 'UNKNOWN'}</span>
+                            </div>
+                        </div>
+                    )}
                     {renderEvidenceStrip(target)}
                 </div>
 
@@ -821,7 +1169,7 @@ const KOS = () => {
                     <div className="card-footer-row">
                         <button
                             className="view-details-btn"
-                            onClick={() => setSelectedTarget({ type: sectionType, ...target })}
+                            onClick={() => openTarget(target, sectionType)}
                         >
                             <Eye size={14} />
                             <span>{t('kos.viewDossier')}</span>
@@ -1011,6 +1359,18 @@ const KOS = () => {
                             <span className="stat-label">{t('kos.stats.monitored')}</span>
                             <span className="stat-value">{monitoredFactions}</span>
                         </div>
+                        <div className="stat-item">
+                            <span className="stat-label">{t('kos.stats.archived')}</span>
+                            <span className="stat-value">{archivedCount}</span>
+                        </div>
+                        <div className="stat-item">
+                            <span className="stat-label">{t('kos.stats.recent')}</span>
+                            <span className="stat-value">{recentAdded}</span>
+                        </div>
+                        <div className="stat-item">
+                            <span className="stat-label">{t('kos.stats.topReason')}</span>
+                            <span className="stat-value stat-text">{topReason}</span>
+                        </div>
                         <PresenceIndicator />
                     </div>
 
@@ -1018,6 +1378,7 @@ const KOS = () => {
                         <div className="search-box">
                             <Search size={18} className="search-icon" />
                             <input
+                                ref={searchInputRef}
                                 id="kos-search"
                                 name="search"
                                 type="text"
@@ -1029,6 +1390,18 @@ const KOS = () => {
                                 }}
                             />
                         </div>
+
+                        <button
+                            type="button"
+                            className={`filter-btn no-evidence-btn ${noEvidenceOnly ? 'active' : ''}`}
+                            onClick={() => {
+                                setNoEvidenceOnly((v) => !v);
+                                resetVisibility();
+                            }}
+                            aria-pressed={noEvidenceOnly}
+                        >
+                            {t('kos.noEvidence')}
+                        </button>
 
                         <div className="filter-tabs">
                             {['all', 'personal', 'faction'].map((filter) => (
@@ -1043,6 +1416,25 @@ const KOS = () => {
                                     {t(`kos.filters.${filter}`)}
                                 </button>
                             ))}
+                        </div>
+
+                        <div className="sort-wrap">
+                            <Filter size={13} className="sort-icon" />
+                            <select
+                                className="sort-select reason-filter-select"
+                                value={reasonFilter}
+                                onChange={(e) => {
+                                    setReasonFilter(e.target.value);
+                                    resetVisibility();
+                                }}
+                                aria-label={t('kos.reasonFilter.label')}
+                            >
+                                <option value="all">{t('kos.reasonFilter.all')}</option>
+                                {REASON_KEYS.map((key) => (
+                                    <option key={key} value={key}>{t(`kos.reasons.${key}`)}</option>
+                                ))}
+                                <option value="custom">{t('kos.reasonFilter.custom')}</option>
+                            </select>
                         </div>
 
                         <div className="sort-wrap">
@@ -1126,7 +1518,7 @@ const KOS = () => {
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        onClick={() => setSelectedTarget(null)}
+                        onClick={closeTarget}
                     >
                         <motion.div
                             className="intel-modal"
@@ -1172,6 +1564,17 @@ const KOS = () => {
                                     <span className="intel-label">{t('kos.reasonLabel')}</span>
                                     <span className="intel-value">{getReasonText(selectedTarget)}</span>
                                 </div>
+                                {(selectedTarget.createdAt || selectedTarget.updatedAt) && (
+                                    <div className="intel-item wide">
+                                        <span className="intel-label">{t('kos.intel.addedDate')}</span>
+                                        <span className="intel-value">
+                                            {formatTargetDate(selectedTarget.createdAt || selectedTarget.updatedAt)}
+                                            {selectedTarget.createdAt && selectedTarget.updatedAt && selectedTarget.updatedAt !== selectedTarget.createdAt
+                                                ? ` • ${t('kos.intel.updatedDate')}: ${formatTargetDate(selectedTarget.updatedAt)}`
+                                                : ''}
+                                        </span>
+                                    </div>
+                                )}
                             </div>
 
                             {renderEvidenceSection(selectedTarget.evidence)}
@@ -1188,7 +1591,30 @@ const KOS = () => {
                                 </a>
                             )}
 
-                            <button className="close-intel-btn" onClick={() => setSelectedTarget(null)}>
+                            <div className="dossier-actions">
+                                <button
+                                    type="button"
+                                    className={`dossier-copy-btn ${dossierCopied === 'dossier' ? 'copied' : ''}`}
+                                    onClick={() => handleCopyDossier('dossier')}
+                                >
+                                    {dossierCopied === 'dossier' ? <Check size={14} /> : <Copy size={14} />}
+                                    <span>
+                                        {dossierCopied === 'dossier' ? t('kos.copied') : t('kos.copyDossier')}
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`dossier-copy-btn ${dossierCopied === 'link' ? 'copied' : ''}`}
+                                    onClick={() => handleCopyDossier('link')}
+                                >
+                                    {dossierCopied === 'link' ? <Check size={14} /> : <Link2 size={14} />}
+                                    <span>
+                                        {dossierCopied === 'link' ? t('kos.copied') : t('kos.copyLink')}
+                                    </span>
+                                </button>
+                            </div>
+
+                            <button className="close-intel-btn" onClick={closeTarget}>
                                 {t('kos.intel.close')}
                             </button>
 
@@ -1215,9 +1641,16 @@ const KOS = () => {
                             cloudReady={cloudReady}
                             isAdmin={isAdmin}
                             manageTab={manageTab}
-                            setManageTab={setManageTab}
+                            setManageTab={handleManageTabChange}
                             form={form}
                             setForm={setForm}
+                            editingName={editingName}
+                            onEdit={(target) => handleEditTarget(target, manageTab)}
+                            onCancelEdit={handleCancelEdit}
+                            lastSavedTarget={lastSavedTarget}
+                            archivedPersonal={archivedTargets.personal}
+                            archivedFactions={archivedTargets.factions}
+                            onRestore={(target, type) => handleRestoreTarget(type, target.name)}
                             personalTargets={personalTargets}
                             factionTargets={factionTargets}
                             handleAddTarget={handleAddTarget}

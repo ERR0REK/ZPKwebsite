@@ -117,11 +117,19 @@
   "kos": {
     "title": "BAZA DANYCH KOS",
     "subtitle": "Oficjalna lista osób i podmiotów stanowiących zagrożenie dla Zjednoczonej Polskiej Korony.",
-    "search": "SZUKAJ PO NAZWIE...",
+    "search": "SZUKAJ PO NAZWIE, POWODZIE, KLANIE...",
     "reasonLabel": "POWÓD",
+    "noEvidence": "BEZ DOWODÓW",
+    "reasonFilter": {
+      "label": "FILTR POWODU",
+      "all": "KAŻDY POWÓD",
+      "custom": "WŁASNY POWÓD"
+    },
     "viewDossier": "ZOBACZ AKTA",
     "copyName": "KOPIUJ NAZWĘ",
     "copied": "SKOPIOWANO",
+    "copyDossier": "KOPIUJ DOSSIER",
+    "copyLink": "KOPIUJ LINK",
     "sort": {
       "label": "SORTUJ",
       "default": "DOMYŚLNIE",
@@ -138,7 +146,10 @@
     "stats": {
       "total": "AKTYWNE_ZAGROŻENIA",
       "evidence": "ZAREJESTROWANE_DOWODY",
-      "monitored": "MONITOROWANE_KLANY"
+      "monitored": "MONITOROWANE_KLANY",
+      "archived": "W_ARCHIWUM",
+      "recent": "DODANE_30_DNI",
+      "topReason": "GŁÓWNY_POWÓD"
     },
     "filters": {
       "all": "WSZYSTKO",
@@ -169,6 +180,8 @@
     },
     "intel": {
       "robloxProfile": "PROFIL ROBLOX",
+      "addedDate": "DATA DODANIA",
+      "updatedDate": "DATA ZMIANY",
       "factionLeaders": "LIDERZY",
       "allies": "SOJUSZNICY",
       "firepower": "POTENCJAŁ BOJOWY",
@@ -191,9 +204,19 @@
       "evidenceLabel": "DOWODY (jedno na linię)",
       "evidenceHint": "image|/kos/plik.png lub https://...\nyoutube|https://www.youtube.com/watch?v=...|Tytuł\nmedal|https://medal.tv/clips/...|Tytuł\ndiscord|https://discord.com/channels/...|Tytuł wiadomości\nother|https://...|Tytuł",
       "addBtn": "DODAJ CEL",
+  "saveBtn": "ZAPISZ ZMIANY",
+  "edit": "EDYTUJ",
+  "cancelEdit": "ANULUJ EDYCJĘ",
+  "jsonTitle": "JSON CELU — wklej lokalnie do src/data/kosTargets.json",
+  "jsonCopy": "KOPIUJ",
+  "jsonCopied": "SKOPIOWANO",
       "listTitle": "ZAPISANE CELE",
       "empty": "Brak zapisanych celów.",
       "remove": "USUŃ",
+      "restore": "PRZYWRÓĆ",
+      "archiveTab": "ARCHIWUM",
+      "archiveTitle": "ARCHIWUM CELÓW",
+      "archiveEmpty": "Archiwum jest puste.",
       "resetBtn": "PRZYWRÓĆ DOMYŚLNE Z KODU",
       "resetConfirm": "Zresetować lokalną bazę KOS do domyślnych celów z kodu? Wszystkie dodane lokalnie cele zostaną usunięte.",
       "adminOnly": "TYLKO ADMIN",
@@ -206,8 +229,11 @@
       "cloudOffline": "TRYB LOKALNY — zmiany widoczne tylko w tej przeglądarce",
       "msgAddedCloud": "DODANO: {{name}} → wspólna baza (widzą wszyscy gracze).",
       "msgSavedLocal": "ZAPISANO LOKALNIE: {{name}} (chmura chwilowo niedostępna — inni gracze tego nie zobaczą).",
+  "msgUpdatedCloud": "ZAKTUALIZOWANO: {{name}} → wspólna baza (widzą wszyscy gracze).",
       "msgRemovedCloud": "USUNIĘTO: {{name}} → wspólna baza.",
       "msgRemovedLocal": "USUNIĘTO LOKALNIE: {{name}} (chmura chwilowo niedostępna).",
+      "msgRestoredCloud": "PRZYWRÓCONO: {{name}} → wspólna baza.",
+      "msgRestoredLocal": "PRZYWRÓCONO LOKALNIE: {{name}}.",
       "rehostDone": "PRZENIESIONO NA CATBOX: {{count}} obraz(ów) z Discorda (linki wieczne).",
       "rehostFailed": "NIE UDAŁO SIĘ przenieść {{count}} obraz(ów) (link wygasł?) — zostawiono oryginalne.",
       "pasteHint": "💡 Wklej zrzut prosto ze schowka (Ctrl+V) — wyśle się na Catbox automatycznie. Linki z Discorda przenosimy na Catbox przy dodawaniu, żeby nie wygasały.",
