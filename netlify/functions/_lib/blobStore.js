@@ -72,18 +72,33 @@ function getStoreOptions(event) {
       // Kontekst przychodzi z różnych warstw (runtime, netlify-cli), więc
       // przyjmujemy wszystkie częste zapisy tego pola — ale tylko prawdziwe.
       const siteID = ctx.siteID || ctx.siteId || ctx.site_id;
-      if (!siteID || !ctx.token) return {};
-      return {
-        siteID,
-        token: ctx.token,
-        edgeURL: ctx.url,
-        uncachedEdgeURL: ctx.url_uncached,
-        apiURL: ctx.apiURL,
-      };
+      if (siteID && ctx.token) {
+        return {
+          siteID,
+          token: ctx.token,
+          edgeURL: ctx.url,
+          uncachedEdgeURL: ctx.url_uncached,
+          apiURL: ctx.apiURL,
+        };
+      }
     }
   } catch (err) {
     /* ignore */
   }
+
+  // 2) Zmienne środowiskowe. `@netlify/blobs` czyta WYŁĄCZNIE
+  //    NETLIFY_BLOBS_CONTEXT (base64 JSON) albo globalThis.netlifyBlobsContext
+  //    — NETLIFY_SITE_ID / NETLIFY_BLOBS_TOKEN biblioteka sama sobie bierze
+  //    tylko wtedy, gdy podamy je ręcznie (dist/main.cjs:44).
+  //
+  //    Tor potrzebny zwłaszcza pod `netlify dev`, które celowo wycina
+  //    NETLIFY_BLOBS_CONTEXT z funkcji nie-V2 (runtimeAPIVersion !== 2), a
+  //    nasze funkcje są V1. Na produkcji kontekst jest i ten fallback
+  //    nigdy nie zostaje osiągnięty.
+  const envSiteID = process.env.NETLIFY_SITE_ID;
+  const envToken = process.env.NETLIFY_BLOBS_TOKEN;
+  if (envSiteID && envToken) return { siteID: envSiteID, token: envToken };
+
   return {};
 }
 
@@ -93,7 +108,13 @@ function getStoreOptions(event) {
 //
 // Zwracamy SAME NAZWY pól i zmiennych, nigdy ich wartości — token to sekret
 // i nie ma prawa wylądować w logach.
-const BLOBS_ENV_NAMES = ["NETLIFY_SITE_ID", "NETLIFY_BLOBS_CONTEXT", "URL_PREFIX", "NETLIFY_AUTH_TOKEN"];
+const BLOBS_ENV_NAMES = [
+  "NETLIFY_SITE_ID",
+  "NETLIFY_BLOBS_TOKEN",
+  "NETLIFY_BLOBS_CONTEXT",
+  "URL_PREFIX",
+  "NETLIFY_AUTH_TOKEN",
+];
 
 function describeBlobsContext(event) {
   const parts = [];

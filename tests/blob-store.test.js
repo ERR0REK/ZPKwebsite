@@ -13,6 +13,9 @@
 //   E. Nie wymyślamy siteID — kontekst bez pełnej pary (siteID+token) nie
 //      może trafić do klienta Blobs (przyczyna "Invalid token claims"
 //      i cichej utraty wszystkich zapisów KOS / War Logs).
+//   F. Fallback na NETLIFY_SITE_ID + NETLIFY_BLOBS_TOKEN, gdy runtime nie
+//      wstrzyknął kontekstu (netlify dev wycina NETLIFY_BLOBS_CONTEXT
+//      z funkcji V1); event.blobs tetap ma pierwszeństwo.
 
 const assert = require("assert");
 
@@ -245,6 +248,12 @@ const DEF = {
     const mod = freshModule();
     const enc = (ctx) => ({ blobs: Buffer.from(JSON.stringify(ctx), "utf8").toString("base64") });
 
+    // Test E musi być deterministyczny: fallback na zmienne środowiskowe (F)
+    // działa dopiero, gdy event.blobs nie da pełnej pary, więc ustawione w
+    // shellu NETLIFY_SITE_ID / NETLIFY_BLOBS_TOKEN psuciłyby asercje E1 i E2.
+    delete process.env.NETLIFY_SITE_ID;
+    delete process.env.NETLIFY_BLOBS_TOKEN;
+
     // 1) Sam token bez siteID -> zero nadpisywania, zostaje auto-kontekst.
     assert.deepStrictEqual(
       mod.getStoreOptions(enc({ token: "t-jwt", url: "https://blobs.example" })),
@@ -297,7 +306,72 @@ const DEF = {
     console.log("E OK — brak pełnej pary (siteID+token) = zero nadpisywania kontekstu");
   }
 
-  console.log("\n✅ WSZYSTKIE TESTY blobStore PRZESZŁY (5/5)");
+  // ---------------------------------------------------------------
+  // F. Fallback na zmienne środowiskowe. `@netlify/blobs` czyta tylko
+  //    NETLIFY_BLOBS_CONTEXT (dist/main.cjs:44), więc NETLIFY_SITE_ID +
+  //    NETLIFY_BLOBS_TOKEN muszą przejść ręcznie. Tor potrzebny pod
+  //    `netlify dev`, które wycina kontekst z funkcji V1.
+  // ---------------------------------------------------------------
+  {
+    const saved = {
+      site: process.env.NETLIFY_SITE_ID,
+      token: process.env.NETLIFY_BLOBS_TOKEN,
+    };
+    try {
+      const mod = freshModule();
+      const enc = (ctx) => ({ blobs: Buffer.from(JSON.stringify(ctx), "utf8").toString("base64") });
+
+      // 1) Brak zmiennych -> pusty obiekt, czyli zachowanie z testu E.
+      delete process.env.NETLIFY_SITE_ID;
+      delete process.env.NETLIFY_BLOBS_TOKEN;
+      assert.deepStrictEqual(
+        mod.getStoreOptions(enc({ token: "t" })),
+        {},
+        "F: brak zmiennych = brak nadpisania kontekstu"
+      );
+
+      // 2) Sam siteID bez tokenu -> nadal nic (para musi być pełna).
+      process.env.NETLIFY_SITE_ID = "dev-site-id";
+      assert.deepStrictEqual(
+        mod.getStoreOptions(enc({})),
+        {},
+        "F: sam NETLIFY_SITE_ID bez tokenu nie wystarcza"
+      );
+
+      // 3) Pełna para ze zmiennych -> przechodzi.
+      process.env.NETLIFY_BLOBS_TOKEN = "env-token";
+      assert.deepStrictEqual(
+        mod.getStoreOptions(enc({})),
+        { siteID: "dev-site-id", token: "env-token" },
+        "F: pełna para ze zmiennych musi przejść do klienta Blobs"
+      );
+
+      // 4) event.blobs ma pierwszeństwo — na produkcji kontekst jest
+      //    wiarygodniejszy niż to, co wpisano w ustawieniach site'a.
+      assert.strictEqual(
+        mod.getStoreOptions(enc({ siteID: "event-site", token: "event-token" })).siteID,
+        "event-site",
+        "F: event.blobs musi wygrywać ze zmiennymi środowiskowymi"
+      );
+
+      // 5) Niepełna para w event.blobs jest bezużyteczna, więc schodzimy
+      //    do zmiennych zamiast zostawać z niczym.
+      assert.strictEqual(
+        mod.getStoreOptions(enc({ siteID: "event-site" })).siteID,
+        "dev-site-id",
+        "F: niepełna para w event.blobs ustępuje zmiennym"
+      );
+
+      console.log("F OK — fallback na NETLIFY_SITE_ID / NETLIFY_BLOBS_TOKEN działa");
+    } finally {
+      if (saved.site === undefined) delete process.env.NETLIFY_SITE_ID;
+      else process.env.NETLIFY_SITE_ID = saved.site;
+      if (saved.token === undefined) delete process.env.NETLIFY_BLOBS_TOKEN;
+      else process.env.NETLIFY_BLOBS_TOKEN = saved.token;
+    }
+  }
+
+  console.log("\n✅ WSZYSTKIE TESTY blobStore PRZESZŁY (6/6)");
 })().catch((err) => {
   console.error("\n❌ TEST FAILED:", err.message);
   process.exit(1);
