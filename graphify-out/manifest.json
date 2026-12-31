@@ -48,14 +48,14 @@
     "semantic_hash": "ec390ff0e3e39ddc304b899ce3246f41"
   },
   "netlify/functions/_lib/blobStore.js": {
-    "mtime": 1798684545.5906382,
-    "seen": 1798707367.8234386,
-    "ast_hash": "14e6d770583a6ef6a2e037d8499b2a5e",
+    "mtime": 1798757437.5292947,
+    "seen": 1798758829.8300314,
+    "ast_hash": "43ed08f2a48726b1b88faed09b7af3e5",
     "semantic_hash": ""
   },
   "netlify/functions/_lib/discord.js": {
-    "mtime": 1798668533.3118842,
-    "seen": 1798707367.8234417,
+    "mtime": 1798757437.5307994,
+    "seen": 1798758829.830033,
     "ast_hash": "d5de81b3258cdf9108fa70215199102c",
     "semantic_hash": ""
   },
@@ -67,8 +67,8 @@
     "ast_empty": true
   },
   "netlify/functions/_lib/security.js": {
-    "mtime": 1798668533.3118842,
-    "seen": 1798707367.8234499,
+    "mtime": 1798757437.531819,
+    "seen": 1798758829.8300567,
     "ast_hash": "2139d333bf9a2f29b5eea8e8977a7f14",
     "semantic_hash": ""
   },
@@ -98,8 +98,8 @@
     "semantic_hash": "b2b6a563c30394459a1ed39e9a99e745"
   },
   "netlify/functions/health.js": {
-    "mtime": 1798670659.143538,
-    "seen": 1798707367.823468,
+    "mtime": 1798757437.5328267,
+    "seen": 1798758829.8300653,
     "ast_hash": "ded6f277f59feb5ebb09fd65c1ee409c",
     "semantic_hash": ""
   },
@@ -110,8 +110,8 @@
     "semantic_hash": ""
   },
   "netlify/functions/kos-store.js": {
-    "mtime": 1798668533.3128822,
-    "seen": 1798707367.8234742,
+    "mtime": 1798757437.5333304,
+    "seen": 1798758829.8300679,
     "ast_hash": "91284d2c686fbe7a766727120565a993",
     "semantic_hash": ""
   },
@@ -134,8 +134,8 @@
     "semantic_hash": "397b8862a890d651592c25b5be72eb72"
   },
   "netlify/functions/war-store.js": {
-    "mtime": 1798668533.3128822,
-    "seen": 1798707367.823487,
+    "mtime": 1798757437.5343366,
+    "seen": 1798758829.830074,
     "ast_hash": "248887d5d22257d786462f198a641de9",
     "semantic_hash": ""
   },
@@ -146,8 +146,8 @@
     "semantic_hash": "c6b63470e85ef88fc97318dde91bb913"
   },
   "playwright.config.js": {
-    "mtime": 1798668533.3128822,
-    "seen": 1798707367.823493,
+    "mtime": 1798757437.5354552,
+    "seen": 1798758829.830077,
     "ast_hash": "47144affdab701041e581e228679a404",
     "semantic_hash": ""
   },
@@ -272,14 +272,14 @@
     "semantic_hash": "96207a825e3c9deb88bb1f2a7a308804"
   },
   "src/Components/Home/ActivityFeed.jsx": {
-    "mtime": 1798668533.3138847,
-    "seen": 1798707367.8235877,
+    "mtime": 1798757437.537972,
+    "seen": 1798758829.8301215,
     "ast_hash": "8e07f33d34e4dd8ac79e31a9c02479e6",
     "semantic_hash": ""
   },
   "src/Components/KOS/KOSManagePanel.jsx": {
-    "mtime": 1798668533.3138847,
-    "seen": 1798707367.8235905,
+    "mtime": 1798757437.5389774,
+    "seen": 1798758829.8301227,
     "ast_hash": "566e4cfb762ff767c31550a52f00908c",
     "semantic_hash": ""
   },
@@ -344,8 +344,8 @@
     "semantic_hash": "1550fa37cf9ff89be631d011ccf41a3a"
   },
   "src/Components/Pages/KOS.jsx": {
-    "mtime": 1798668533.3163984,
-    "seen": 1798707367.8236547,
+    "mtime": 1798757437.5414915,
+    "seen": 1798758829.830149,
     "ast_hash": "6d26ae2307b3743d8ed55bd25aca214d",
     "semantic_hash": ""
   },
@@ -410,8 +410,8 @@
     "semantic_hash": "961cf91b90658db6bdebfeed3f34bf35"
   },
   "src/Components/Security/SecurityLayer.jsx": {
-    "mtime": 1798668533.3163984,
-    "seen": 1798707367.8237097,
+    "mtime": 1798757437.5424964,
+    "seen": 1798758829.8301733,
     "ast_hash": "1f7c1bdbd934b08fc2eea94f062ac817",
     "semantic_hash": ""
   },
@@ -458,8 +458,8 @@
     "semantic_hash": "446ab2f39291988df96131b9c87f2c17"
   },
   "src/Components/Shared/PrivacyToast.jsx": {
-    "mtime": 1798668533.3163984,
-    "seen": 1798707367.8237562,
+    "mtime": 1798757437.5440948,
+    "seen": 1798758829.8301938,
     "ast_hash": "68aee1ea479e75f37e2c62b874e787ec",
     "semantic_hash": ""
   },
@@ -500,8 +500,8 @@
     "semantic_hash": "97ae7a3119fc48b9c67c494fead1dce5"
   },
   "src/Components/WarLogs/WarLogCard.jsx": {
-    "mtime": 1798668533.3173983,
-    "seen": 1798707367.8237884,
+    "mtime": 1798757437.5440948,
+    "seen": 1798758829.830208,
     "ast_hash": "e784f560f4c1c64456526c97edfd2b86",
     "semantic_hash": ""
   },
@@ -512,20 +512,20 @@
     "semantic_hash": "a22e7902e06749b4259cc4fb558f3176"
   },
   "src/Components/WarLogs/WarLogs.jsx": {
-    "mtime": 1798690201.1449943,
-    "seen": 1798707367.8237965,
-    "ast_hash": "7aef31dce31b22719f5b2eb39ff3c691",
+    "mtime": 1798757643.5865326,
+    "seen": 1798758829.830212,
+    "ast_hash": "3c6535202e9c6c2e09d7ed68c97db0ba",
     "semantic_hash": ""
   },
   "src/Components/WarLogs/WarLogsManagePanel.jsx": {
-    "mtime": 1798689070.3465846,
-    "seen": 1798707367.8237994,
-    "ast_hash": "d291ab5907f41d10cef98ba8d92a67dd",
+    "mtime": 1798757735.6668103,
+    "seen": 1798758829.8302133,
+    "ast_hash": "0350bad6cd5235d767ec16b607d5e305",
     "semantic_hash": ""
   },
   "src/Context/SessionContext.jsx": {
-    "mtime": 1798668533.319455,
-    "seen": 1798707367.8238027,
+    "mtime": 1798757437.5483525,
+    "seen": 1798758829.8302147,
     "ast_hash": "51d1a0eaa99ff2bea7e0c511aee0177d",
     "semantic_hash": ""
   },
@@ -536,8 +536,8 @@
     "semantic_hash": ""
   },
   "src/Locales/en.json": {
-    "mtime": 1798668533.3204572,
-    "seen": 1798707367.8238087,
+    "mtime": 1798757437.551083,
+    "seen": 1798758829.8302174,
     "ast_hash": "535d8d28bb39f5fa5a3b995f31c81141",
     "semantic_hash": ""
   },
@@ -548,8 +548,8 @@
     "semantic_hash": "5f6502871e2386e248803d1249f9741d"
   },
   "src/Locales/pl.json": {
-    "mtime": 1798668533.321963,
-    "seen": 1798707367.8238153,
+    "mtime": 1798757437.5545766,
+    "seen": 1798758829.83022,
     "ast_hash": "c9d7fd504963e309742db5ad56aa42b8",
     "semantic_hash": ""
   },
@@ -628,14 +628,14 @@
     "semantic_hash": "842a444742199cca83697cf5fae30f72"
   },
   "src/utils/session.js": {
-    "mtime": 1798668533.3229673,
-    "seen": 1798707367.8238602,
+    "mtime": 1798757437.555581,
+    "seen": 1798758829.8302405,
     "ast_hash": "0dc91275fd0d556a8dd719cbec722157",
     "semantic_hash": ""
   },
   "src/utils/session.test.js": {
-    "mtime": 1798668533.3229673,
-    "seen": 1798707367.823863,
+    "mtime": 1798757437.555581,
+    "seen": 1798758829.8302414,
     "ast_hash": "1b6e2786c8c1369bbbc6b1d50dd06cf9",
     "semantic_hash": ""
   },
@@ -677,8 +677,8 @@
     "semantic_hash": "c1a82058053892eb72fe45666561a229"
   },
   "tests/e2e/kos.test.js": {
-    "mtime": 1798668533.3239686,
-    "seen": 1798707367.823903,
+    "mtime": 1798757437.5601356,
+    "seen": 1798758829.8302567,
     "ast_hash": "10fea0d34b36e6830331afb2651d15d1",
     "semantic_hash": ""
   },
@@ -701,14 +701,14 @@
     "semantic_hash": "0ffc6c0628fd69ee3bfeed9042d197db"
   },
   "tests/e2e/utils/test-helpers.js": {
-    "mtime": 1798668533.3239686,
-    "seen": 1798707367.8239152,
+    "mtime": 1798757437.5611415,
+    "seen": 1798758829.830262,
     "ast_hash": "ee3e4542621bfd67cffec359d1e1cbc6",
     "semantic_hash": ""
   },
   "tests/e2e/war-logs.test.js": {
-    "mtime": 1798668533.3239686,
-    "seen": 1798707367.8239183,
+    "mtime": 1798757437.5626216,
+    "seen": 1798758829.8302634,
     "ast_hash": "a2c3b319090920c9a57e565a7aeca8bf",
     "semantic_hash": ""
   },
@@ -824,8 +824,8 @@
     "semantic_hash": ""
   },
   "public/index.html": {
-    "mtime": 1798668533.3138847,
-    "seen": 1798707367.8239536,
+    "mtime": 1798757437.5369654,
+    "seen": 1798758829.8302824,
     "ast_hash": "84959cac921b17d9ce77f24658d18f51",
     "semantic_hash": ""
   },
@@ -1040,8 +1040,8 @@
     "semantic_hash": ""
   },
   "src/Components/Pages/KOS.css": {
-    "mtime": 1798668533.3153913,
-    "seen": 1798707367.8236513,
+    "mtime": 1798757437.5399816,
+    "seen": 1798758829.8301475,
     "ast_hash": "808f123b35c7405fce67f9cee71b08fe",
     "semantic_hash": ""
   },
@@ -1130,9 +1130,9 @@
     "semantic_hash": ""
   },
   "src/Components/WarLogs/WarLogs.css": {
-    "mtime": 1798689497.6295915,
-    "seen": 1798707367.823794,
-    "ast_hash": "30bcf0719635728cc73fe86f99681eab",
+    "mtime": 1798757845.458172,
+    "seen": 1798758829.830211,
+    "ast_hash": "877b39cb423f37e68b47a141930b4525",
     "semantic_hash": ""
   },
   "src/index.css": {
@@ -1142,21 +1142,51 @@
     "semantic_hash": ""
   },
   "src/utils/warLogImport.js": {
-    "mtime": 1798687885.4453578,
-    "seen": 1798707367.8238695,
-    "ast_hash": "156b032d74221d15b4abb3cbe1650891",
+    "mtime": 1798757437.5565865,
+    "seen": 1798758829.8302448,
+    "ast_hash": "94a6d4141a46adf20ea1b98eefb27b9f",
     "semantic_hash": ""
   },
   "src/utils/warLogImport.test.js": {
-    "mtime": 1798689659.4847953,
-    "seen": 1798707367.8238723,
-    "ast_hash": "57e3432e395478109442346fdeaca333",
+    "mtime": 1798757437.5565865,
+    "seen": 1798758829.8302464,
+    "ast_hash": "374368cb570b1eda49c06eeb31885d94",
     "semantic_hash": ""
   },
   "tests/blob-store.test.js": {
-    "mtime": 1798670812.936836,
-    "seen": 1798707367.8238783,
-    "ast_hash": "e03dc7ab6665ae21df5e2e02ee2c9700",
+    "mtime": 1798757437.5586166,
+    "seen": 1798758829.8302498,
+    "ast_hash": "3b70cb3e9f4e242f30716dcdf0e660ae",
+    "semantic_hash": ""
+  },
+  ".bulk-backup/WarLogs.css": {
+    "mtime": 1798756301.0505445,
+    "seen": 1798758829.8299937,
+    "ast_hash": "694fa567324370587c422d7587c035c8",
+    "semantic_hash": ""
+  },
+  ".bulk-backup/WarLogs.jsx": {
+    "mtime": 1798756300.9785903,
+    "seen": 1798758829.830003,
+    "ast_hash": "b33d71afd47b95724584c054099f3846",
+    "semantic_hash": ""
+  },
+  ".bulk-backup/WarLogsManagePanel.jsx": {
+    "mtime": 1798756301.011882,
+    "seen": 1798758829.8300061,
+    "ast_hash": "444e00dbed4632f78e5d005a5d457e80",
+    "semantic_hash": ""
+  },
+  ".build-out.txt": {
+    "mtime": 1798758669.245799,
+    "seen": 1798758829.8302739,
+    "ast_hash": "4dcbe35701032b3285078131ea4334da",
+    "semantic_hash": ""
+  },
+  ".eslint-out.txt": {
+    "mtime": 1798758516.5113957,
+    "seen": 1798758829.830275,
+    "ast_hash": "8a8fc854a8d64b3837b15cd1f0a1da64",
     "semantic_hash": ""
   },
   "package-lock.json": {

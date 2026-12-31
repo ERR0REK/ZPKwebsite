@@ -1,0 +1,85 @@
+npm notice run zpkwebsite@1.0.0 npx
+npm notice run react-scripts build
+Creating an optimized production build...
+Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Compiled successfully.
+
+File sizes after gzip:
+
+  194.59 kB (+7 B)  build\static\js\main.40b85678.js
+  14.24 kB          build\static\js\305.e782014c.chunk.js
+  13.12 kB          build\static\js\225.00501bb5.chunk.js
+  12.31 kB          build\static\js\406.02363fd4.chunk.js
+  11.48 kB          build\static\js\76.04b4f345.chunk.js
+  6.88 kB           build\static\css\225.86df5741.chunk.css
+  6.78 kB           build\static\css\406.e7334b33.chunk.css
+  6.33 kB           build\static\css\main.4473c291.css
+  6.28 kB           build\static\js\155.32b667cd.chunk.js
+  6.23 kB           build\static\js\659.34b5894f.chunk.js
+  5.83 kB           build\static\js\408.69c3a459.chunk.js
+  5.8 kB            build\static\css\76.7bf49d07.chunk.css
+  5.47 kB           build\static\js\285.4a4335db.chunk.js
+  5.34 kB           build\static\js\562.d55ee039.chunk.js
+  5.34 kB           build\static\css\562.a9d218dd.chunk.css
+  5.03 kB           build\static\css\408.d6078e10.chunk.css
+  4.98 kB           build\static\css\659.4b5bdd66.chunk.css
+  4.93 kB           build\static\js\894.9a1db9bc.chunk.js
+  4.91 kB           build\static\js\48.e8bf43f2.chunk.js
+  4.72 kB           build\static\css\155.6a5c1ea6.chunk.css
+  4.59 kB           build\static\js\634.df67db68.chunk.js
+  4.45 kB           build\static\css\285.a51adbb0.chunk.css
+  4.42 kB           build\static\js\453.804ec221.chunk.js
+  4.22 kB           build\static\js\541.b56e6d08.chunk.js
+  3.62 kB           build\static\css\48.8a2677ea.chunk.css
+  3.58 kB           build\static\css\172.29f9ee17.chunk.css
+  3.39 kB           build\static\css\634.4bd397f8.chunk.css
+  1.77 kB           build\static\js\834.d13ca62c.chunk.js
+
+The project was built assuming it is hosted at /.
+You can control this with the homepage field in your package.json.
+
+The build folder is ready to be deployed.
+You may serve it with a static server:
+
+  npm install -g serve
+  serve -s build
+
+Find out more about deployment here:
+
+  https://cra.link/deployment
+
