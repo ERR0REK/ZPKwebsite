@@ -10,6 +10,9 @@
 //      wracamy do prawdziwego magazynu.
 //   C. Fallback in-memory nadal działa w dev/bez Blobs.
 //   D. Seed-once: skasowany wpis nie wraca przy kolejnych odczytach.
+//   E. Nie wymyślamy siteID — kontekst bez pełnej pary (siteID+token) nie
+//      może trafić do klienta Blobs (przyczyna "Invalid token claims"
+//      i cichej utraty wszystkich zapisów KOS / War Logs).
 
 const assert = require("assert");
 
@@ -158,6 +161,23 @@ const DEF = {
       fake.data.has("targets/personal/CelZ"),
       "B: po powrocie Blobs zapis musi iść do prawdziwego magazynu, nie do zakleszczonego in-memory"
     );
+
+    // 3) Diagnostyka musi zgłosić POWRÓT DO ZDROWIA. Bez tego /api/health
+    //    trzymałby 503 do końca życia instancji po jednej chwilowej awarii
+    //    i monitor przestałby traktować alarm poważnie.
+    const diag = mod.getStoreDiagnostics();
+    assert.ok(
+      !diag.degraded.includes("zpk-kos-test"),
+      "B: po powrocie Blobs store nie może już figurować jako degraded"
+    );
+    assert.ok(
+      diag.resolved.includes("zpk-kos-test"),
+      "B: zdrowy store musi figurować jako resolved"
+    );
+    assert.ok(
+      diag.lastFailure,
+      "B: lastFailure zostaje jako historia — nie kasujemy go przy powrocie"
+    );
     console.log("B OK — po ustąpieniu awarii Blobs store wraca do prawdziwego magazynu");
   }
 
@@ -210,7 +230,74 @@ const DEF = {
     console.log("C OK — brak Blobs = działający fallback in-memory (dev/testy)");
   }
 
-  console.log("\n✅ WSZYSTKIE TESTY blobStore PRZESZŁY (4/4)");
+  // ============================================================
+  // E. Nie wymyślamy siteID. Kontekst bez PEŁNEJ pary (siteID + token)
+  //    nie może trafić do klienta Blobs. Wcześniejszy `siteID: ctx.siteID
+  //    || "unlinked"` wysyłał wymyślone "unlinked" razem z PRAWDZIWYM
+  //    tokenem; @netlify/blobs bierze takie nadpisanie za serio
+  //    (dist/main.js: `options?.siteID && options?.token`) i serwer odrzuca
+  //    całość: "Invalid token claims: Expected site ID unlinked, got <id>".
+  //    Skutek: każdy odczyt/zapis padł, ruch cucie cicho do in-memory,
+  //    a zapisy ginęły po restarcie instancji funkcji.
+  // ============================================================
+  resetFake();
+  {
+    const mod = freshModule();
+    const enc = (ctx) => ({ blobs: Buffer.from(JSON.stringify(ctx), "utf8").toString("base64") });
+
+    // 1) Sam token bez siteID -> zero nadpisywania, zostaje auto-kontekst.
+    assert.deepStrictEqual(
+      mod.getStoreOptions(enc({ token: "t-jwt", url: "https://blobs.example" })),
+      {},
+      "E: kontekst bez siteID nie może wymyślać wartości 'unlinked'"
+    );
+
+    // 2) Sam siteID bez tokena -> też zero nadpisywania.
+    assert.deepStrictEqual(
+      mod.getStoreOptions(enc({ siteID: "ac814c18-dfd5-40c4-bb0e-bdf992799462" })),
+      {},
+      "E: kontekst bez tokena nie może wymyślać wartości 'unlinked'"
+    );
+
+    // 3) Pełna para -> przechodzi bez zmian (to jedyna poprawna ścieżka).
+    const full = mod.getStoreOptions(enc({ siteID: "ac814c18", token: "t-jwt" }));
+    assert.strictEqual(full.siteID, "ac814c18", "E: prawdziwe siteID musi przejść");
+    assert.strictEqual(full.token, "t-jwt", "E: token musi przejść");
+
+    // 4) Inne pisownie tego samego pola też są rozpoznawane.
+    for (const field of ["siteId", "site_id"]) {
+      assert.strictEqual(
+        mod.getStoreOptions(enc({ [field]: "abc", token: "t" })).siteID,
+        "abc",
+        `E: pisownia pola '${field}' musi być rozpoznana`
+      );
+    }
+
+    // 5) Diagnostyka awarii podaje NAZWY pól z kontekstu, ale nigdy ich
+    //    wartości — token trafia do logów to inna Aurora.
+    resetFake();
+    fake.mode = "down";
+    await mod.resolveStore(
+      enc({ token: "SEKRET-NIE-UJAWNIANY", url: "https://blobs.example" }),
+      "zpk-kos-test",
+      "targets",
+      SEED_DOC
+    );
+    const diag = mod.getStoreDiagnostics();
+    assert.ok(diag.lastFailure, "E: awaria musi zostać odnotowana w diagnostyce");
+    assert.ok(
+      /token|url/.test(diag.lastFailure.context),
+      `E: opis kontekstu musi wymienić pola, jest: ${diag.lastFailure.context}`
+    );
+    assert.ok(
+      !diag.lastFailure.context.includes("SEKRET"),
+      "E: opis kontekstu nie może wyciekać wartością tokena do logów"
+    );
+
+    console.log("E OK — brak pełnej pary (siteID+token) = zero nadpisywania kontekstu");
+  }
+
+  console.log("\n✅ WSZYSTKIE TESTY blobStore PRZESZŁY (5/5)");
 })().catch((err) => {
   console.error("\n❌ TEST FAILED:", err.message);
   process.exit(1);

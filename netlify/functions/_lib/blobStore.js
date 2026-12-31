@@ -44,14 +44,37 @@ let lastFailure = null;
 const SEED_MARKER = "_meta/seeded";
 
 // ============================================================
-// 1. Store options — parsuje event.blobs (netlify-cli dev sandbox)
+// 1. Store options — parsuje event.blobs (kontekst runtime / sandboxa)
 // ============================================================
+// KLUCZOWE: poświadczenia Blobs są PARĄ (siteID, token) i muszą się zgadzać.
+// @netlify/blobs stosuje nadpisanie kontekstu dopiero, gdy są OBIE wartości:
+//
+//     const contextOverride = options?.siteID && options?.token ? {...} : void 0
+//     (node_modules/@netlify/blobs/dist/main.js, getStore)
+//
+// Wcześniejsza wersja robiła `siteID: ctx.siteID || "unlinked"` — czyli gdy w
+// kontekście brakowało siteID, wysyłała WYMYŚLONE "unlinked" wraz z PRAWDZIWYM
+// tokenem. Obie wartości były truthy, więc nadpisanie wchodziło, a serwer
+// dostawał żądanie adresowane do jednego site'a podpisane tokenem innego:
+//
+//     Invalid token claims: Expected site ID unlinked, got <realSiteID>
+//
+// Efekt: KAŻDY odczyt i ZAPIS odrzucony, cichy zrzut na magazyn in-memory,
+// a zapisy ginęły po restarcie instancji funkcji. To była przyczyna
+// „KOS / War Logs znikają po kilku minutach".
+//
+// Poprawka: NIE wymyślamy siteID. Brak pełnej pary = pusty obiekt, czyli
+// pozostawiamy auto-kontekst (ten sam tor co na produkcji).
 function getStoreOptions(event) {
   try {
     if (event && event.blobs) {
       const ctx = JSON.parse(Buffer.from(event.blobs, "base64").toString("utf8"));
+      // Kontekst przychodzi z różnych warstw (runtime, netlify-cli), więc
+      // przyjmujemy wszystkie częste zapisy tego pola — ale tylko prawdziwe.
+      const siteID = ctx.siteID || ctx.siteId || ctx.site_id;
+      if (!siteID || !ctx.token) return {};
       return {
-        siteID: ctx.siteID || "unlinked",
+        siteID,
         token: ctx.token,
         edgeURL: ctx.url,
         uncachedEdgeURL: ctx.url_uncached,
@@ -62,6 +85,37 @@ function getStoreOptions(event) {
     /* ignore */
   }
   return {};
+}
+
+// Zrzut tego, SKĄD brać się ma poświadczenia — do logów i /api/health.
+// Bez tego awaria wygląda jak „magia": wiemy tylko, ŻE padło, nie WIM, i
+// trzebagadać w ciemno przy kolejnej naprawie.
+//
+// Zwracamy SAME NAZWY pól i zmiennych, nigdy ich wartości — token to sekret
+// i nie ma prawa wylądować w logach.
+const BLOBS_ENV_NAMES = ["NETLIFY_SITE_ID", "NETLIFY_BLOBS_CONTEXT", "URL_PREFIX", "NETLIFY_AUTH_TOKEN"];
+
+function describeBlobsContext(event) {
+  const parts = [];
+
+  if (!event || !event.blobs) {
+    parts.push("event.blobs: brak");
+  } else {
+    try {
+      const ctx = JSON.parse(Buffer.from(event.blobs, "base64").toString("utf8"));
+      const keys = Object.keys(ctx);
+      parts.push(keys.length ? `event.blobs: [${keys.join(", ")}]` : "event.blobs: pusty");
+    } catch (err) {
+      parts.push("event.blobs: nieczytelny");
+    }
+  }
+
+  // Czy auto-kontekst (krok 1 w resolveStore) ma z czego się złożyć?
+  // Brak którychkolwiek z tych zmiennych tłumaczy, czemu auto-kontekst padł.
+  const env = BLOBS_ENV_NAMES.filter((n) => Boolean(process.env[n]));
+  parts.push(env.length ? `env: [${env.join(", ")}]` : "env: brak zmiennych Blobs");
+
+  return parts.join(" | ");
 }
 
 // ============================================================
@@ -159,6 +213,10 @@ async function resolveStore(event, storeName, key, seedData) {
     lastFailure = {
       store: storeName,
       reason: reason && reason.message ? String(reason.message).slice(0, 200) : String(reason),
+      // Co realnie było do dyspozycji. Bez tego nie da się odróżnić
+      // "Blobs niedostępne" od "wysłałem złe poświadczenia" — a to dwa
+      // zupełnie różne naprawy.
+      context: describeBlobsContext(event),
       at: new Date().toISOString(),
     };
     if (!memoryFallbacks.has(storeName)) {
@@ -171,21 +229,33 @@ async function resolveStore(event, storeName, key, seedData) {
     return memoryFallbacks.get(storeName);
   };
 
+  // Powrót do zdrowia = store znowu działa na prawdziwych Blobs.
+  // Kasujemy flagę degradacji, inaczej /api/health utrzymywałby 503
+  // do końca życia instancji nawet po ustąpieniu awarii — monitor nauczyłby
+  // się ignorować alarm i przestał wyłapywać prawdziwą utratę zapisów.
+  // `lastFailure` zostaje jako historyczna informacja.
+  const markRecovered = () => memoryFallbacks.delete(storeName);
+
   // 1) Produkcja / dowolne środowisko z auto-kontekstem Blobs
   try {
     const store = await openStore(storeName, {});
     storeCache.set(storeName, store);
+    markRecovered();
     return store;
   } catch (autoErr) {
-    // 2) Lokalny dev (netlify-cli) — poświadczenia przez event.blobs.
-    //    Bez event.blobs nie ma czego próbować → od razu in-memory.
-    if (!event || !event.blobs) return toMemory(autoErr);
+    // 2) Jawne poświadczenia z event.blobs — TYLKO gdy mamy pełną parę
+    //    (siteID + token). Gdy brakuje siteID, getStoreOptions zwraca pusty
+    //    obiekt, czyli dokladnie to samo wolanie co w kroku 1 — więc nie
+    //    ma sensu powtarzać tego samego zapytania i udawać, że była próba.
+    const explicit = getStoreOptions(event);
+    if (!explicit.siteID || !explicit.token) return toMemory(autoErr);
     try {
-      const store = await openStore(storeName, getStoreOptions(event));
+      const store = await openStore(storeName, explicit);
       storeCache.set(storeName, store);
+      markRecovered();
       return store;
-    } catch (sandboxErr) {
-      return toMemory(sandboxErr);
+    } catch (explicitErr) {
+      return toMemory(explicitErr);
     }
   }
 }
@@ -362,6 +432,7 @@ function getStoreDiagnostics() {
 
 module.exports = {
   getStoreOptions,
+  describeBlobsContext,
   createInMemoryStore,
   resolveStore,
   getStoreDiagnostics,

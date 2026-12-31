@@ -1,4 +1,3 @@
-// netlify/functions/health.js
 // Endpoint zdrowia: GET /api/health
 //
 // Do monitoringu (UptimeRobot / curl / bot) — NIE używa go frontend.
@@ -25,12 +24,14 @@ const { resolveStore, listEntries, getStoreDiagnostics } = require("./_lib/blobS
 //
 // WAŻNE: health przechodzi przez resolveStore — ten sam tor co kos-store /
 // war-store — więc raportuje to, co realnie widzi aplikacja. Wcześniej
-// pingował klucze LEGACY ("targets", "logs"), które migracja na model
-// "jeden wpis = jeden blob" już usunęła, czyli testował wyłącznie łączność
-// i nigdy nie zauważył, że ruch poszedł w magazyn in-memory.
+// wołał getStore + getStoreOptions(event) i pingował klucze LEGACY
+// ("targets", "logs"), które migracja na model "jeden wpis = jeden blob"
+// już usunęła. Testował więc wyłącznie łączność i nigdy nie zauważył, że
+// cały ruch poszedł do awaryjnego magazynu in-memory.
 //
 // Entry-store'y (prefix) są liczone przez list() pod realnym prefiksem,
 // więc `entries` to faktyczna liczba wpisów, a nie "store osiągalny".
+// Store'y jednokluczowe (key) — announce i audit — tylko pingują klucz.
 const STORES = [
   { name: "zpk-kos", prefix: "targets/" },
   { name: "zpk-war-logs", prefix: "logs/" },
@@ -72,7 +73,11 @@ exports.handler = async (event) => {
     blobs.lastFailure = diag.lastFailure || null;
     for (const entry of blobs.stores) {
       const degraded = diag.degraded.includes(entry.name);
-      entry.source = degraded ? "in-memory" : diag.resolved.includes(entry.name) ? "blobs" : "unknown";
+      entry.source = degraded
+        ? "in-memory"
+        : diag.resolved.includes(entry.name)
+          ? "blobs"
+          : "unknown";
       if (degraded) blobs.degraded.push(entry.name);
     }
     if (blobs.degraded.length > 0) anyFail = true;
