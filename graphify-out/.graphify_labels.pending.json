@@ -1,13 +1,19 @@
 {
-  "7": "lucide-react",
-  "14": "endSync",
-  "21": "devDependencies",
-  "28": "persistConnection",
-  "31": "framer-motion",
-  "38": "send",
-  "39": "_enterOrUpdateClient",
+  "7": "react",
+  "10": "Home.jsx",
+  "14": "emit",
+  "21": "package.json",
+  "22": "WarLogs.jsx",
+  "28": "blob-store.test.js",
+  "29": "N",
+  "31": "Staff.jsx",
+  "38": "pe",
+  "39": "Hero.jsx",
+  "40": "Gs",
   "41": "hasNext",
   "45": "Navbar.jsx",
+  "50": "get",
   "73": "@testing-library/jest-dom",
-  "74": "ur"
+  "74": "publish",
+  "75": "$t"
 }
