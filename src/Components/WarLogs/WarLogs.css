@@ -1099,7 +1099,8 @@
 }
 
 .warlogs-form-group input,
-.warlogs-form-group select {
+.warlogs-form-group select,
+.warlogs-form-group textarea {
   width: 100%;
   background: rgba(0, 0, 0, 0.3);
   border: 1px solid rgba(239, 68, 68, 0.2);
@@ -1112,7 +1113,8 @@
 }
 
 .warlogs-form-group input:focus,
-.warlogs-form-group select:focus {
+.warlogs-form-group select:focus,
+.warlogs-form-group textarea:focus {
   outline: none;
   border-color: var(--ZPK-red);
   box-shadow: 0 0 10px rgba(239, 68, 68, 0.15);
@@ -1477,6 +1479,39 @@
   font-family: 'Share Tech Mono', monospace;
   font-size: 0.65rem;
   color: var(--text-dim);
+}
+
+/* ── Import JSON (zakładka IMPORT w panelu admina) ───────────────
+   Tekstarea dziedziczy po .warlogs-form-group textarea powyżej;
+   zostaje tu tylko to, czego tam nie ma. */
+.warlogs-form-group textarea {
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 120px;
+}
+
+.warlogs-import-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Etykieta udaje przycisk — input[type=file] chowa reguła
+   .warlogs-upload-btn input[type="file"] powyżej. */
+.warlogs-import-file {
+  cursor: pointer;
+}
+
+.warlogs-import-rejected {
+  margin: 0;
+  padding-left: 18px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .warlogs-upload-error {

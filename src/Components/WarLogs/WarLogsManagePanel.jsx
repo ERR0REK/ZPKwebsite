@@ -11,13 +11,15 @@
  *   form/setForm, adminMessage, logs, resultOptions,
  *   editingId/onEdit/onCancelEdit, lastSavedLog,
  *   onImageUpload/onImagePaste/imageUploading/imageUploadError,
- *   handleAddLog, handleRemoveLog
+ *   handleAddLog, handleRemoveLog,
+ *   importText/onImportTextChange/onImportFile,
+ *   importReport/onImport/importing/importProgress/importSummary
  */
 
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
-import { Shield, Plus, Trash2, Pencil } from 'lucide-react';
+import { Shield, Plus, Trash2, Pencil, Upload } from 'lucide-react';
 
 const WarLogsManagePanel = ({
   cloudReady,
@@ -40,6 +42,14 @@ const WarLogsManagePanel = ({
   imageUploadError,
   handleAddLog,
   handleRemoveLog,
+  importText,
+  onImportTextChange,
+  onImportFile,
+  importReport,
+  onImport,
+  importing,
+  importProgress,
+  importSummary,
 }) => {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
@@ -96,6 +106,12 @@ const WarLogsManagePanel = ({
               onClick={() => setAdminTab("list")}
             >
               <Trash2 size={12} /> LISTA ({logs.length})
+            </button>
+            <button
+              className={`warlogs-admin-tab ${adminTab === "import" ? "active" : ""}`}
+              onClick={() => setAdminTab("import")}
+            >
+              <Upload size={12} /> IMPORT JSON
             </button>
           </div>
 
@@ -339,6 +355,96 @@ const WarLogsManagePanel = ({
                     </div>
                   </div>
                 ))
+              )}
+            </div>
+          )}
+
+          {/* Import tab */}
+          {adminTab === "import" && (
+            <div className="warlogs-admin-form warlogs-admin-import">
+              <div className="warlogs-form-group flex-2">
+                <label htmlFor="warlog-import-json">WKLJ JSON RAPORTÓW</label>
+                <textarea
+                  id="warlog-import-json"
+                  className="warlogs-import-textarea"
+                  rows={8}
+                  value={importText}
+                  onChange={(e) => onImportTextChange(e.target.value)}
+                  placeholder='{"logs":[{"opponent":"ESF","date":"2026-12-31","result":"WIN"}]}'
+                  spellCheck={false}
+                />
+                <span className="warlogs-upload-hint">
+                  Akceptowane: {'{ "logs": [...] }'}, goła tablica [...] albo {'{ "log": {...} }'}
+                </span>
+              </div>
+
+              <div className="warlogs-import-actions">
+                <label className="warlogs-upload-btn warlogs-import-file">
+                  WCZYTAJ Z PLIKU
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={onImportFile}
+                    hidden
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="warlogs-admin-submit"
+                  disabled={!importReport || !importReport.ok || importing}
+                  onClick={onImport}
+                >
+                  {importing
+                    ? `WYSYŁANIE ${importProgress.done}/${importProgress.total}…`
+                    : importReport && importReport.ok
+                    ? `IMPORTUJ (${importReport.logs.length})`
+                    : "IMPORTUJ"}
+                </button>
+              </div>
+
+              {importReport && importReport.error && (
+                <div className="warlogs-upload-error">{importReport.error}</div>
+              )}
+
+              {importReport && !importReport.error && (
+                <div className="warlogs-admin-message">
+                  Gotowych do importu: <strong>{importReport.logs.length}</strong>
+                  {importReport.rejected.length > 0 && (
+                    <>
+                      {" "}· odrzuconych: <strong>{importReport.rejected.length}</strong>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {importReport && importReport.rejected.length > 0 && (
+                <ul className="warlogs-import-rejected">
+                  {importReport.rejected.map((r) => (
+                    <li key={r.index}>
+                      #{r.index + 1}
+                      {r.opponent ? ` ${r.opponent}` : ""} — {r.reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {importSummary && (
+                <div className="warlogs-admin-message">
+                  Dodane: <strong>{importSummary.added}</strong>
+                  {importSummary.failed.length > 0 && (
+                    <> · błędów: <strong>{importSummary.failed.length}</strong></>
+                  )}
+                </div>
+              )}
+
+              {importSummary && importSummary.failed.length > 0 && (
+                <ul className="warlogs-import-rejected">
+                  {importSummary.failed.map((f, i) => (
+                    <li key={i}>
+                      {f.opponent || "(bez nazwy)"} — {f.error}
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           )}

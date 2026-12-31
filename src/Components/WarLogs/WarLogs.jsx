@@ -7,6 +7,7 @@ import DecodedText from "../Shared/DecodedText";
 import WarLogsManagePanel from "./WarLogsManagePanel";
 import useCloudStore from "../../hooks/useCloudStore";
 import { isDiscordImageUrl, rehostImageUrl } from "../../utils/evidence";
+import { parseWarLogsImport } from "../../utils/warLogImport";
 import { useSession } from "../../Context/SessionContext";
 import "./WarLogs.css";
 import { AnimatePresence, motion } from "framer-motion";
@@ -40,6 +41,15 @@ const emptyForm = () => ({
   enemyKD: "",
   memberKD: "",
 });
+
+// Odmiana „raport" przez liczebniki: 1 raport / 2-4 raporty / 5+ raportów.
+const pluralRaport = (n) => {
+  const last = n % 10;
+  const lastTwo = n % 100;
+  if (n === 1) return "raport";
+  if (last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14)) return "raporty";
+  return "raportów";
+};
 
 // KD z zapisanego raportu → tekst w formacie, który parsuje parseKD
 // (nick|kills|deaths w linii).
@@ -127,7 +137,7 @@ const WarLogs = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [resultFilter, setResultFilter] = useState("ALL");
   const [showAdminPanel, setShowAdminPanel] = useState(false);
-  const [adminTab, setAdminTab] = useState("add"); // add | list
+  const [adminTab, setAdminTab] = useState("add"); // add | list | import
   const [form, setForm] = useState(emptyForm);
   const [adminMessage, setAdminMessage] = useState("");
   // id raportu w trakcie edycji; null = formularz dodaje nowy raport
@@ -143,6 +153,12 @@ const WarLogs = () => {
   const [sortDir, setSortDir] = useState("desc");
   const [imageUploading, setImageUploading] = useState(false);
   const [imageUploadError, setImageUploadError] = useState("");
+  // Import JSON: treść, wynik parsowania, postęp wysyłki i podsumowanie.
+  const [importText, setImportText] = useState("");
+  const [importReport, setImportReport] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState({ done: 0, total: 0 });
+  const [importSummary, setImportSummary] = useState(null);
 
   const isAdmin = session?.is_admin === true;
 
@@ -414,6 +430,106 @@ const WarLogs = () => {
     }
   };
 
+  // ═══════════════════════════════════════════════════════════
+  // 6. Admin — import raportów z JSON
+  // ═══════════════════════════════════════════════════════════
+  // Świadomie BEZ endpointu wsadowego po stronie serwera: każdy wpis idzie
+  // osobnym POSTEM na istniejący /api/war-store. Zyskujemy darmowo autoryzację,
+  // rate-limit, audyt, publikację na Ably i atomowy zapis (onlyIfNew) — czyli
+  // nowa dziura w autoryzacji nie musiałby powstawać. Koszt: jedno żądanie na
+  // raport, więc rate-limit (30/min) trzeba przeczekać, a nie podnieść sufitu.
+  const runImportParse = (text) => {
+    setImportText(text);
+    setImportSummary(null);
+    setImportReport(parseWarLogsImport(text));
+  };
+
+  const handleImportFile = (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = ""; // pozwala wybrać ten sam plik drugi raz
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => runImportParse(String(reader.result || ""));
+    reader.onerror = () =>
+      setImportReport({
+        ok: false,
+        logs: [],
+        rejected: [],
+        error: "Nie udało się odczytać pliku.",
+      });
+    reader.readAsText(file);
+  };
+
+  const handleImportJson = async () => {
+    if (!importReport || !importReport.ok || importing) return;
+    const total = importReport.logs.length;
+    setImporting(true);
+    setImportProgress({ done: 0, total });
+    setAdminMessage("");
+
+    const failed = [];
+    let added = 0;
+
+    for (let i = 0; i < total; i += 1) {
+      const log = importReport.logs[i];
+
+      // Brak chmury — ten sam kontrakt co handleAddLog: informujemy wprost,
+      // że zapis żyje tylko w tej karcie.
+      if (!cloudReady) {
+        setLogs((prev) => [{ ...log, id: Date.now() + i }, ...prev]);
+        added += 1;
+        setImportProgress({ done: i + 1, total });
+        continue;
+      }
+
+      let outcome = null; // null = jeszcze rozstrzygnięte
+      for (let attempt = 0; attempt < 5 && outcome === null; attempt += 1) {
+        try {
+          const res = await fetch("/api/war-store", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ access_token: session?.access_token, log }),
+          });
+          if (res.status === 429) {
+            // Czekamy na Retry-After zamiast zrzucać wpisy — import ma się
+            // dokończyć, nawet przy stu raportach naraz.
+            const wait = Math.min(Number(res.headers.get("Retry-After")) || 5, 30);
+            setAdminMessage(`⏳ Limit żądań — wznawiam za ${wait} s…`);
+            await new Promise((r) => setTimeout(r, wait * 1000));
+            continue;
+          }
+          const data = await res.json().catch(() => null);
+          outcome =
+            res.ok && data && data.ok
+              ? "ok"
+              : (data && data.error) || `HTTP ${res.status}`;
+        } catch (err) {
+          if (attempt === 4) outcome = "Błąd sieci";
+          else await new Promise((r) => setTimeout(r, 1000));
+        }
+      }
+      if (outcome === "ok") added += 1;
+      else failed.push({ opponent: log.opponent, error: outcome || "Nieznany błąd" });
+
+      setImportProgress({ done: i + 1, total });
+    }
+
+    setImporting(false);
+    setImportSummary({ added, failed });
+    if (cloudReady) {
+      refreshCloud();
+      setAdminMessage(
+        failed.length === 0
+          ? `✅ Zaimportowano ${added} ${pluralRaport(added)}`
+          : `⚠️ Zaimportowano ${added}, odrzucono ${failed.length}`
+      );
+    } else {
+      setAdminMessage(
+        "⚠️ Brak chmury — zaimportowano TYLKO lokalnie, zniknie po odświeżeniu strony"
+      );
+    }
+  };
+
   // Upload zrzutu ekranu (plik albo wklejenie ze schowka) do Catbox przez
   // /api/upload-evidence — ten sam endpoint co dowody w KOS.
   const uploadImageFile = async (file) => {
@@ -654,6 +770,14 @@ const WarLogs = () => {
             imageUploadError={imageUploadError}
             handleAddLog={handleAddLog}
             handleRemoveLog={handleRemoveLog}
+            importText={importText}
+            onImportTextChange={runImportParse}
+            onImportFile={handleImportFile}
+            importReport={importReport}
+            onImport={handleImportJson}
+            importing={importing}
+            importProgress={importProgress}
+            importSummary={importSummary}
           />
         )}
 
