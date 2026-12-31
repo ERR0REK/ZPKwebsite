@@ -222,7 +222,8 @@ async function resolveStore(event, storeName, key, seedData) {
     if (!memoryFallbacks.has(storeName)) {
       console.warn(
         `${storeName}: Netlify Blobs niedostępne — magazyn in-memory, ` +
-          `zapisy znikną po restarcie funkcji (${lastFailure.reason})`
+          `zapisy znikną po restarcie funkcji (${lastFailure.reason}) ` +
+          `[${lastFailure.context}]`
       );
       memoryFallbacks.set(storeName, createInMemoryStore());
     }
