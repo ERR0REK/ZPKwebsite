@@ -13,7 +13,9 @@
  *   onImageUpload/onImagePaste/imageUploading/imageUploadError,
  *   handleAddLog, handleRemoveLog,
  *   importText/onImportTextChange/onImportFile,
- *   importReport/onImport/importing/importProgress/importSummary
+ *   importReport/onImport/importing/importProgress/importSummary,
+ *   selectedIds/selectableCount/onToggleSelect/onToggleSelectAll,
+ *   onBulkRemove/bulkDeleting/bulkProgress/bulkSummary
  */
 
 import React, { useState } from 'react';
@@ -50,6 +52,14 @@ const WarLogsManagePanel = ({
   importing,
   importProgress,
   importSummary,
+  selectedIds,
+  selectableCount,
+  onToggleSelect,
+  onToggleSelectAll,
+  onBulkRemove,
+  bulkDeleting,
+  bulkProgress,
+  bulkSummary,
 }) => {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
@@ -323,40 +333,100 @@ const WarLogsManagePanel = ({
 
           {/* List tab */}
           {adminTab === "list" && (
-            <div className="warlogs-admin-list">
-              {logs.length === 0 ? (
-                <div className="warlogs-admin-empty">Brak raportów</div>
-              ) : (
-                logs.map((log) => (
-                  <div key={log.id || log.opponent} className="warlogs-admin-item">
-                    <div className="warlogs-admin-item-info">
-                      <span className="warlogs-admin-item-name">
-                        {log.opponent}
-                      </span>
-                      <span className="warlogs-admin-item-date">
-                        {log.date} • {log.result || "N/A"}
-                      </span>
+            <>
+              <div className="warlogs-bulk-bar">
+                <label className="warlogs-bulk-all">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.length > 0}
+                    onChange={onToggleSelectAll}
+                    disabled={bulkDeleting || selectableCount === 0}
+                  />
+                  <span>
+                    {selectedIds.length > 0
+                      ? `Zaznaczono ${selectedIds.length}`
+                      : "Zaznacz wszystkie"}
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  className="warlogs-bulk-remove-btn"
+                  onClick={onBulkRemove}
+                  disabled={bulkDeleting || selectedIds.length === 0}
+                >
+                  <Trash2 size={12} />
+                  {bulkDeleting
+                    ? `USUWANIE ${bulkProgress.done}/${bulkProgress.total}…`
+                    : `USUŃ ZAZNACZONE (${selectedIds.length})`}
+                </button>
+              </div>
+
+              <div className="warlogs-admin-list">
+                {logs.length === 0 ? (
+                  <div className="warlogs-admin-empty">Brak raportów</div>
+                ) : (
+                  logs.map((log) => (
+                    <div
+                      key={log.id || log.opponent}
+                      className={`warlogs-admin-item${
+                        selectedIds.includes(log.id) ? " selected" : ""
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="warlogs-bulk-check"
+                        checked={selectedIds.includes(log.id)}
+                        onChange={() => onToggleSelect(log.id)}
+                        disabled={bulkDeleting || log.id == null}
+                        aria-label={`Zaznacz raport vs ${log.opponent}`}
+                      />
+                      <div className="warlogs-admin-item-info">
+                        <span className="warlogs-admin-item-name">
+                          {log.opponent}
+                        </span>
+                        <span className="warlogs-admin-item-date">
+                          {log.date} • {log.result || "N/A"}
+                        </span>
+                      </div>
+                      <div className="warlogs-admin-item-actions">
+                        <button
+                          className="warlogs-admin-edit-btn"
+                          onClick={() => onEdit(log)}
+                          aria-label="Edytuj raport"
+                        >
+                          <Pencil size={12} />
+                        </button>
+                        <button
+                          className="warlogs-admin-remove-btn"
+                          onClick={() => handleRemoveLog(log.id)}
+                          aria-label="Usuń raport"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
                     </div>
-                    <div className="warlogs-admin-item-actions">
-                      <button
-                        className="warlogs-admin-edit-btn"
-                        onClick={() => onEdit(log)}
-                        aria-label="Edytuj raport"
-                      >
-                        <Pencil size={12} />
-                      </button>
-                      <button
-                        className="warlogs-admin-remove-btn"
-                        onClick={() => handleRemoveLog(log.id)}
-                        aria-label="Usuń raport"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-                  </div>
-                ))
+                  ))
+                )}
+              </div>
+
+              {bulkSummary && (
+                <div className="warlogs-admin-message">
+                  Usunięto: <strong>{bulkSummary.removed}</strong>
+                  {bulkSummary.failed.length > 0 && (
+                    <> · nieudanych: <strong>{bulkSummary.failed.length}</strong></>
+                  )}
+                </div>
               )}
-            </div>
+              {bulkSummary && bulkSummary.failed.length > 0 && (
+                <div className="warlogs-import-rejected">
+                  {bulkSummary.failed.map((f, i) => (
+                    <div key={i}>
+                      id {String(f.id)} — {f.error}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
           )}
 
           {/* Import tab */}

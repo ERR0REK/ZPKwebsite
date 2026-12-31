@@ -1163,6 +1163,75 @@
   overflow-y: auto;
 }
 
+/* Pasek masowego usuwania — nad listą, żeby przycisk nie uciekał przy
+   200 zaznaczonych raportach. */
+.warlogs-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.warlogs-bulk-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.warlogs-bulk-all input[type="checkbox"],
+.warlogs-bulk-check {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--ZPK-red);
+  cursor: pointer;
+}
+
+.warlogs-bulk-check {
+  flex-shrink: 0;
+  margin-right: 10px;
+}
+
+.warlogs-bulk-remove-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: var(--ZPK-red);
+  padding: 6px 12px;
+  cursor: pointer;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.72rem;
+  letter-spacing: 1px;
+  transition: all 0.2s ease;
+}
+
+.warlogs-bulk-remove-btn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.25);
+}
+
+.warlogs-bulk-remove-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Zaznaczony wiersz — czytelniej niż sam hover, który znika po odjechaniu
+   myszką i nie przypomina, co już wybrano. */
+.warlogs-admin-item.selected {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
 .warlogs-admin-item {
   display: flex;
   align-items: center;

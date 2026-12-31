@@ -159,6 +159,12 @@ const WarLogs = () => {
   const [importing, setImporting] = useState(false);
   const [importProgress, setImportProgress] = useState({ done: 0, total: 0 });
   const [importSummary, setImportSummary] = useState(null);
+  // Masowe usuwanie: zaznaczenie, flaga trwania, licznik postępu i raport
+  // z podsumowaniem (ile wyszło, co zostało i dlaczego).
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState({ done: 0, total: 0 });
+  const [bulkSummary, setBulkSummary] = useState(null);
 
   const isAdmin = session?.is_admin === true;
 
@@ -417,6 +423,10 @@ const WarLogs = () => {
         const data = await res.json();
         if (res.ok && data && data.ok) {
           refreshCloud();
+          // Wyrzucamy id z zaznaczenia: inaczej zostaje w selectedIds i
+          // kolejne "usuń zaznaczone" próbuje usunąć raport, którego już
+          // nie ma, a admin dostaje listę błędów za coś, co zrobione.
+          setSelectedIds((prev) => prev.filter((id) => id !== logId));
           setAdminMessage("✅ Raport usunięty z chmury");
         } else {
           setAdminMessage(`❌ ${data?.error || "Błąd usuwania"}`);
@@ -426,7 +436,112 @@ const WarLogs = () => {
       }
     } else {
       setLogs((prev) => prev.filter((l) => String(l.id) !== String(logId)));
+      setSelectedIds((prev) => prev.filter((id) => id !== logId));
       setAdminMessage("⚠️ Brak chmury — usunięto TYLKO lokalnie, w chmurze raport nadal istnieje");
+    }
+  };
+
+  // ═══════════════════════════════════════════════════════════
+  // 5b. Admin — masowe usuwanie
+  // ═══════════════════════════════════════════════════════════
+  // Ten sam wniosek co przy imporcie: BEZ endpointu wsadowego, każdy id
+  // osobnym DELETE. Odziedziczamy auth, rate-limit, audyt i publikację na
+  // Ably. Koszt to rate-limit 30/min, więc 200 raportów jedzie kilka minut —
+  // dlatego UI pokazuje postęp, inaczej wyglądałoby to jak zawieszenie.
+  //
+  // Raport bez id nie ma czego usuwać, więc pomijamy go przy zaznaczaniu —
+  // "zaznacz wszystkie" nie może obiecywać czegoś, czego nie dowieziemy.
+  const selectableIds = logs
+    .map((l) => l.id)
+    .filter((id) => id !== undefined && id !== null);
+
+  const toggleSelect = (logId) => {
+    setSelectedIds((prev) =>
+      prev.includes(logId) ? prev.filter((id) => id !== logId) : [...prev, logId]
+    );
+    setBulkSummary(null);
+  };
+
+  const toggleSelectAll = () => {
+    setSelectedIds((prev) => (prev.length > 0 ? [] : selectableIds));
+    setBulkSummary(null);
+  };
+
+  const handleBulkRemove = async () => {
+    if (bulkDeleting || selectedIds.length === 0) return;
+    const total = selectedIds.length;
+    if (
+      !window.confirm(
+        `Usunąć ${total} ${pluralRaport(total)}? Tej operacji nie da się cofnąć.`
+      )
+    ) {
+      return;
+    }
+
+    setBulkDeleting(true);
+    setBulkProgress({ done: 0, total });
+    setAdminMessage("");
+    setBulkSummary(null);
+
+    const failed = [];
+    let removed = 0;
+
+    for (let i = 0; i < total; i += 1) {
+      const logId = selectedIds[i];
+
+      // Brak chmury — ten sam kontrakt co reszta panelu: usuwamy tylko z tej
+      // karty i mówimy to wprost, zamiast udawać zapis w chmurze.
+      if (!cloudReady) {
+        setLogs((prev) => prev.filter((l) => String(l.id) !== String(logId)));
+        removed += 1;
+        setBulkProgress({ done: i + 1, total });
+        continue;
+      }
+
+      let outcome = null; // null = jeszcze rozstrzygnięte
+      for (let attempt = 0; attempt < 5 && outcome === null; attempt += 1) {
+        try {
+          const res = await fetch("/api/war-store", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ access_token: session?.access_token, id: logId }),
+          });
+          if (res.status === 429) {
+            const wait = Math.min(Number(res.headers.get("Retry-After")) || 5, 30);
+            setAdminMessage(`⏳ Limit żądań — wznawiam za ${wait} s…`);
+            await new Promise((r) => setTimeout(r, wait * 1000));
+            continue;
+          }
+          const data = await res.json().catch(() => null);
+          outcome =
+            res.ok && data && data.ok
+              ? "ok"
+              : (data && data.error) || `HTTP ${res.status}`;
+        } catch (err) {
+          if (attempt === 4) outcome = "Błąd sieci";
+          else await new Promise((r) => setTimeout(r, 1000));
+        }
+      }
+      if (outcome === "ok") removed += 1;
+      else failed.push({ id: logId, error: outcome || "Nieznany błąd" });
+
+      setBulkProgress({ done: i + 1, total });
+    }
+
+    setBulkDeleting(false);
+    setSelectedIds([]);
+    setBulkSummary({ removed, failed });
+    if (cloudReady) {
+      refreshCloud();
+      setAdminMessage(
+        failed.length === 0
+          ? `✅ Usunięto ${removed} ${pluralRaport(removed)}`
+          : `⚠️ Usunięto ${removed}, pozostawiono ${failed.length}`
+      );
+    } else {
+      setAdminMessage(
+        `⚠️ Usunięto ${removed} ${pluralRaport(removed)} TYLKO lokalnie — w chmurze nadal istnieją`
+      );
     }
   };
 
@@ -778,6 +893,14 @@ const WarLogs = () => {
             importing={importing}
             importProgress={importProgress}
             importSummary={importSummary}
+            selectedIds={selectedIds}
+            selectableCount={selectableIds.length}
+            onToggleSelect={toggleSelect}
+            onToggleSelectAll={toggleSelectAll}
+            onBulkRemove={handleBulkRemove}
+            bulkDeleting={bulkDeleting}
+            bulkProgress={bulkProgress}
+            bulkSummary={bulkSummary}
           />
         )}
 
