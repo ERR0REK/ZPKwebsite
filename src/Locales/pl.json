@@ -185,6 +185,7 @@
       "factionLeaders": "LIDERZY",
       "allies": "SOJUSZNICY",
       "firepower": "POTENCJAŁ BOJOWY",
+      "factionMembers": "SKŁAD KLANU",
       "close": "ZAMKNIJ AKTA"
     },
     "manage": {
@@ -202,6 +203,9 @@
       "customReasonPlaceholder": "Wpisz własny powód...",
       "robloxLinkLabel": "LINK DO PROFILU ROBLOX",
       "evidenceLabel": "DOWODY (jedno na linię)",
+      "membersLabel": "SKŁAD KLANU",
+      "membersPlaceholder": "Viper, Phantom, NightHawk\nAlly\nReaper",
+      "membersHint": "Nicki po przecinku albo po jednym w linii. Powtórzenia i puste linie są ignorowane (maks. 100).",
       "evidenceHint": "image|/kos/plik.png lub https://...\nyoutube|https://www.youtube.com/watch?v=...|Tytuł\nmedal|https://medal.tv/clips/...|Tytuł\ndiscord|https://discord.com/channels/...|Tytuł wiadomości\nother|https://...|Tytuł",
       "addBtn": "DODAJ CEL",
   "saveBtn": "ZAPISZ ZMIANY",
@@ -617,48 +621,48 @@
         "changes": [
           {
             "type": "security",
-            "title": "OAuth: state nonce (anty-CSRF)",
-            "description": "Parametr state w logowaniu przez Discorda (LoginPage i Changelog). DiscordCallback weryfikuje jednorazowy nonce z sessionStorage — wklejony URL z cudzym tokenem kończy się AUTH_BLOCKED zamiast zalogowaniem."
+            "title": "Bezpieczne logowanie przez Discorda",
+            "description": "Logowanie przez Discord wymaga teraz jednorazowego potwierdzenia, że to ty rozpocząłeś logowanie. Jeśli ktoś wklei ci link logowania, strona go odrzuci. Wcześniej taki link mógł wpuścić kogoś na cudze konto."
           },
           {
             "type": "security",
-            "title": "Sesja: jedna walidacja TTL wszędzie",
-            "description": "Sesja przeniesiona do jednego modułu (vault) — zapis, odczyt i ważność (TTL 7 dni) w jednym miejscu. SecurityLayer przestał omijać TTL przy blokadzie F12/inspect: wygasła sesja nie daje już bypassu."
+            "title": "Wygasanie sesji w jednym miejscu",
+            "description": "Zapisywanie, sprawdzanie i wygasanie sesji dzieje się teraz w jednym miejscu. Sesja jest ważna siedem dni. Wcześniejsza wersja omijała to sprawdzenie przy włączonym podglądzie strony, więc wygasła sesja nadal dawała dostęp. Teraz nie."
           },
           {
             "type": "bugfix",
-            "title": "War Logs: silna spójność odczytów",
-            "description": "Odczyt Netlify Blobs z consistency:strong — po usunięciu/dodaniu raportu zmiana jest widoczna od razu, zamiast wracać po odświeżeniu (eventual consistency potrafiła trzymać starą wersję do 60 s)."
+            "title": "Raporty wojenne widoczne od razu",
+            "description": "Po dodaniu lub usunięciu raportu wojennego zmianę widać natychmiast i u wszystkich. Wcześniej trzeba było odświeżyć stronę, bo przez chwilę pokazywała ona starą listę."
           },
           {
             "type": "bugfix",
-            "title": "War Logs: usunięty wpis ESF",
-            "description": "Usunięto przestarzały raport 'Wojna z ESF (Elite Strike Forces)' z seeda i chmury na obu stronach (dev i official)."
+            "title": "Usunięto stary raport z ESF",
+            "description": "Przestarzały raport „Wojna z ESF (Elite Strike Forces)” skasowano z listy startowej i z chmury. Dotyczy to zarówno strony deweloperskiej, jak i oficjalnej."
           },
           {
             "type": "feature",
-            "title": "ErrorBoundary — koniec białych ekranów",
-            "description": "Globalna granica błędów: zwykły błąd pokazuje czytelny ekran z przyciskiem przeładowania, a ChunkLoadError (stara karta po deployu) odświeża się automatycznie tylko raz."
+            "title": "Koniec z białymi ekranami",
+            "description": "Gdy strona spotka problem, zamiast białego ekranu pokaże czytelny komunikat z przyciskiem przeładowania. Po wgraniu nowej wersji strony sama odświeży się tylko raz."
           },
           {
             "type": "improvement",
-            "title": "Architektura backendu: adapter Ably + rejestr store'ów",
-            "description": "Trzy kopie publikacji Ably zastąpione wspólnym adapterem. Netlify Blobs dostał rejestr definicji store'ów (defineStore/readStore) — jedna, przetestowana polityka seedu/merge dla KOS, War Logs i ogłoszeń."
+            "title": "Porządki w kodzie strony",
+            "description": "Fragmenty kodu, które wcześniej były powielone w trzech miejscach, są teraz napisane raz i używane wszędzie. Dane KOS, raportów wojennych i ogłoszeń zapisują się według jednej wspólnej, przetestowanej reguły."
           },
           {
             "type": "improvement",
-            "title": "War Logs: panel zarządzania jako moduł",
-            "description": "Panel admina wydzielony z WarLogs.jsx (543 → 353 linie) do WarLogsManagePanel — czysty interfejs propsów, wzorzec jak KOSManagePanel."
+            "title": "Porządek w panelu admina",
+            "description": "Panel admina raportów wojennych ma teraz własny, oddzielny fragment kodu zamiast być wciśnięty w resztę strony. Dotyczy to wyłącznie kodu, nie wyglądu."
           },
           {
             "type": "improvement",
-            "title": "/api/health — status magazynu",
-            "description": "Endpoint monitorujący pinguje store'y Netlify Blobs i raportuje 200/503, kontekst deploya oraz stan ABLY_API_KEY."
+            "title": "Sprawdzanie stanu zaplecza",
+            "description": "Strona ma punkt kontrolny, który sprawdza, czy dane frakcji i połączenie na żywo działają. Ułatwia to szybkie stwierdzenie, co jest zepsute."
           },
           {
             "type": "bugfix",
-            "title": "i18n: brakujący klucz roli Wywiadu",
-            "description": "Uzupełniono brakujący klucz staff.roles.intelligence w pl.json — rola nie wyświetla się już jako surowy klucz."
+            "title": "Naprawiono nazwę roli Wywiadu",
+            "description": "Rola „Wywiad” wyświetlała się jako techniczny podpis zamiast normalnej nazwy. Brakujący wpis został uzupełniony."
           }
         ]
       },
@@ -668,23 +672,23 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "KOS: synchronizacja seeda z kodem",
-            "description": "kosSeed.json zaktualizowany o brakujące osoby (sync z kosTargets.json). Serwer zawsze scala brakujące cele z seeda z danymi z chmury, nawet gdy baza była już seedowana (_seeded=true). Koniec z miganiem i znikaniem osób po odświeżeniu."
+            "title": "Brakujące osoby wracają do KOS",
+            "description": "Listy osób w KOS uzupełniono o te, których brakowało. Serwer dokłada je do danych z chmury za każdym razem, nawet jeśli lista była już raz wgrana. Osoby przestają znikać po odświeżeniu strony."
           },
           {
             "type": "bugfix",
-            "title": "KOS: nowe celest pojawiają się u wszystkich",
-            "description": "Nowa logika GET w kos-store: brakujące cele z kodu (kosSeed.json) są automatycznie dodawane do istniejących danych z chmury. Niezależnie od flagi _seeded, każda nowa osoba z kodu pojawi się natychmiast u wszystkich graczy."
+            "title": "Nowe cele widoczne u wszystkich",
+            "description": "Każda osoba dodana na stronie pojawia się od razu u wszystkich graczy, a nie tylko na jednym komputerze. Dotyczy to też list, które były już wcześniej uzupełnione."
           },
           {
             "type": "improvement",
-            "title": "Regulamin: QoL",
-            "description": "Przycisk DRUKUJ i KOPIUJ regulamin, pływający back-to-top po przewinięciu, linki do Polityki Prywatności i Warunków Korzystania, poprawiony print stylesheet (widoczne zasady na wydruku)."
+            "title": "Wygodniejszy regulamin",
+            "description": "Regulamin ma przyciski druku i kopiowania, a po przewinięciu pojawia się przycisk powrotu na górę. Dodano linki do Polityki Prywatności i Warunków Korzystania. Wydruk regulaminu zawiera teraz pełną treść zasad."
           },
           {
             "type": "improvement",
-            "title": "Regulamin: zaktualizowana treść",
-            "description": "Sekcja 1 i 2 regulaminu zgodne z oficjalnym embedem Discorda. Ostrzeżenie o doxxingu (stały ban + blacklista). Footer: @polonia.errorglitchtv (☦ 𝕆ℕℝ_𝔼ℝℝ𝟘ℕ𝟙𝕏 ☦), data 21.08.2026."
+            "title": "Zaktualizowana treść regulaminu",
+            "description": "Pierwsze dwa rozdziały regulaminu są zgodne z oficjalną wiadomością na Discordzie. Dodano ostrzeżenie o udostępnianiu cudzych danych osobowych: grozi za to stały ban i wpis na czarną listę. W stopce jest podpis @polonia.errorglitchtv oraz data 21.08.2026."
           }
         ]
       },
@@ -694,43 +698,43 @@
         "changes": [
           {
             "type": "feature",
-            "title": "Historia Frakcji: Archiwa Operacyjne",
-            "description": "Nowa strona historii z narracją trzecioosobową. Dwa rozdziały: Narodziny ZPK (Q2 2026) oraz Rozbudowa: Community + Klan (Lipiec 2026). Usunięto placeholder WIP, dodano prawdziwą historię frakcji w języku polskim i angielskim."
+            "title": "Nowa strona z historią frakcji",
+            "description": "Zamiast pustej zakładki „w trakcie prac” jest teraz prawdziwa historia ZPK, napisana jak opowiadanie. Są dwa rozdziały: Narodziny ZPK i Rozbudowa: Community + Klan. Tekst jest po polsku i po angielsku."
           },
           {
             "type": "feature",
-            "title": "Cross-platform: pełna responsywność",
-            "description": "Dedykowane breakpointy na tablety (769-1024px), TV/monitory (1920px+, 2560px+), safe area insets na iPhone (notch), prefers-reduced-motion dla accessibility, min. 44px touch targets, landscape phone support oraz ulepszony PWA manifest (orientation, categories, maskable icon)."
+            "title": "Strona lepiej wygląda na różnych ekranach",
+            "description": "Strona układa się poprawnie na telefonach w pionie i poziomie, na tabletach oraz na dużych monitorach i telewizorach. Na iPhone’ach treść nie wchodzi pod wcięcie ani pod aparatu. Przyciski są na tyle duże, że łatwo trafić je palcem. Strona respektuje też ustawienie ograniczania animacji w telefonie lub komputerze."
           },
           {
             "type": "feature",
-            "title": "Privacy Toast",
-            "description": "Jednorazowy toast informujący o prywatności po wejściu na stronę. Zielony komunikat z ikoną tarczy: strona nie zbiera IP ani danych osobowych. Auto-zniknięcie po 6 sekundach z paskiem postępu."
+            "title": "Komunikat o prywatności",
+            "description": "Po wejściu na stronę przez chwilę pojawia się zielony komunikat z tarczą: strona nie zbiera adresu IP ani danych osobowych. Sam znika po sześciu sekundach."
           },
           {
             "type": "feature",
-            "title": "Privacy Banner",
-            "description": "Banner na dole strony głównej informujący o aktywnej polityce prywatności z linkiem do Polityki Prywatności."
+            "title": "Pasek o prywatności na dole",
+            "description": "Na dole strony głównej jest pasek przypominający o polityce prywatności, z linkiem do pełnego tekstu."
           },
           {
             "type": "feature",
-            "title": "Discord Widget z auto-refresh",
-            "description": "Widget pobierający dane z publicznego API Discorda. Pokazuje liczbę osób online i łączną liczbę członków. Auto-refresh co 60 sekund, ręczny przycisk odświeżania, licznik czasu od ostatniego odświeżenia."
+            "title": "Licznik osób na Discordzie",
+            "description": "Na stronie widać, ilu członków jest na Discordzie teraz i ilu jest łącznie. Liczby odświeżają się same co minutę, a przycisk obok pozwala zrobić to od ręki. Obok jest też informacja, ile czasu minęło od ostatniego odświeżenia."
           },
           {
             "type": "improvement",
-            "title": "Regulamin: zaktualizowany footer",
-            "description": "Footer regulaminu zaktualizowany: ZPK zamiast DSX, Unicode Orthodox zamiast ASCII, data aktualizacji 21.08.2026."
+            "title": "Poprawiona stopka regulaminu",
+            "description": "W stopce regulaminu jest teraz ZPK zamiast DSX, nazwa zapisana ładnymi znakami zamiast zwykłych, oraz data aktualizacji 21.08.2026."
           },
           {
             "type": "improvement",
-            "title": "UI nowych komponentów",
-            "description": "Ulepszone style PrivacyToast, DiscordWidget i PrivacyBanner: lepszy blur, HUD corners, glow effects, responsive layout, cienie i hover efekty."
+            "title": "Ładniejszy wygląd nowych elementów",
+            "description": "Komunikat o prywatności, pasek na dole strony i licznik Discorda mają dopracowany wygląd: rozmyte tło, świecące narożniki, cienie, delikatne podświetlenie po najechaniu i poprawne ustawienie na małych ekranach."
           },
           {
             "type": "bugfix",
-            "title": "Naprawione linki i padding",
-            "description": "PrivacyBanner kierował do /regulations zamiast /privacy. Naprawiono podwójny padding wokół PrivacyBanner na stronie głównej."
+            "title": "Naprawione linki i odstępy",
+            "description": "Pasek o prywatności prowadził do regulaminu zamiast do Polityki Prywatności. Naprawiono to, a także nadmiarowe odstępy wokół tego paska na stronie głównej."
           }
         ]
       },
@@ -740,38 +744,38 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "KOS: seed + flaga _seeded",
-            "description": "Dodanie osoby przez chmurę nie usuwa już celów z seeda (kosSeed.json). Nowa flaga _seeded rozróżnia pustą bazę (admin usunął cele) od nigdy nie seedowanej — brakujące cele z kodu są automatycznie dodawane przy pierwszym GET, żeby nowe osoby z kosTargets.json pojawiały się u wszystkich."
+            "title": "Dodawanie osoby nie kasuje listy",
+            "description": "Gdy admin dodaje kogoś do chmury, wcześniejsze osoby z listy startowej nie znikają. Strona odróżnia teraz dwie sytuacje: listę, którą admin celowo wyczyścił, i listę, która nigdy nie była uzupełniona. W drugim przypadku brakujące osoby dokładają się same."
           },
           {
             "type": "bugfix",
-            "title": "KOS: merge zamiast replace na kliencie",
-            "description": "Po POST/DELETE oraz w subskrypcji realtime KOS scala dane z chmury z obecnymi (upsert) zamiast zastępować całą listę. Koniec z miganiem i znikaniem celów po odświeżeniu."
+            "title": "Koniec z znikaniem osób po odświeżeniu",
+            "description": "Po dodaniu lub usunięciu celu strona dopisuje zmianę do listy, zamiast wymieniać całą listę od nowa. Dzięki temu osoby przestają znikać i mrugać po odświeżeniu."
           },
           {
             "type": "improvement",
-            "title": "In-memory fallback z seedem",
-            "description": "Lokalny dev bez Netlify Blobs od razu ma dane startowe (seed z kodu) w pamięci — POST/GET działają end-to-end, zero błędów w konsoli."
+            "title": "Dane startowe bez chmury",
+            "description": "Kiedy strona działa na komputerze podczas prac nad nią, czyli bez połączenia z chmurą, startuje od razu z listą osób wpisaną w kodzie. Wszystko działa i nie wyskakują błędy."
           },
           {
             "type": "bugfix",
-            "title": "Naprawiono getJSON we wszystkich funkcjach",
-            "description": "@netlify/blobs v10 nie ma metody getJSON — zastąpiono ją get(key, {type:'json'}) w kos-store, announce, announce-history i security. Bez tej naprawy chmura KOS i ogłoszeń nigdy nie działała na produkcji."
+            "title": "Naprawiono odczyt danych z chmury",
+            "description": "Strona pobierała dane z chmury w sposób, którego usługę chmurową nie rozumiała. Poprawiono to w listach osób, ogłoszeniach, historii ogłoszeń i zabezpieczeniach. Bez tej naprawy chmura nie działała w ogóle."
           },
           {
             "type": "bugfix",
-            "title": "ORB fix dla Ably realtime",
-            "description": "Chrome ORB (Opaque Response Blocking) blokował wbudowany XHR Ably SDK do token auth. Zmiana authUrl na authCallback (własny fetch) oraz fallback na suspended stan — STANDBY → LIVE po deployu."
+            "title": "Naprawiono połączenie na żywo",
+            "description": "Przeglądarka Chrome blokowała jedno z połączeń, bez którego aktualizacje na żywo nie działały. Zmieniono sposób, w jaki strona o nie prosi. Po wgraniu nowej wersji status przechodzi z oczekiwania na połączenie na żywo."
           },
           {
             "type": "feature",
-            "title": "Cloud War Logs z panelem admina",
-            "description": "Raporty wojenne przechowywane w Netlify Blobs z seedem z warLogs.json. Panel admina: dodawanie i usuwanie raportów z dowodem wideo (YouTube/Medal.tv). Publikacja na żywo na kanale zpk-war-status — ActivityFeed na stronie głównej pokazuje zmiany natychmiast."
+            "title": "Raporty wojenne w chmurze",
+            "description": "Raporty z wojen zapisują się w chmurze, więc widać je z każdego komputera. Administrator może dodawać i usuwać raporty wraz z nagraniem wideo z YouTube lub Medal.tv. Zmiany pojawiają się na stronie głównej od razu, bez odświeżania."
           },
           {
             "type": "bugfix",
-            "title": "Dwóch serwerów Discord: rola admina per guild",
-            "description": "ZPK_ADMIN_ROLE_IDS w formacie guildId:roleId — Elder na dev nie ma dostępu na oficjalnym i odwrotnie. Owner i Administrator obu serwerów dostają auto-admin."
+            "title": "Role adminów na dwóch serwerach",
+            "description": "Uprawnienia admina przypisano do konkretnego serwera Discord, a nie do całej strony. Osoba z rolą Elder na serwerze deweloperskim nie ma dostępu na serwerze oficjalnym, i odwrotnie. Właściciel serwera i administrator dostają uprawnienia automatycznie."
           }
         ]
       },
@@ -781,43 +785,43 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "Globalne wygasanie sesji (7 dni)",
-            "description": "Nowy globalny kontekst sesji (SessionContext) — wygasła sesja jest wykrywana i usuwana automatycznie (licznik co 1 s), bez czekania na wejście na KOS/WarLogs. Badge z avatarem, licznik i przycisk admina znikają na żywo, a AuthGuard i DevGuard egzekwują TTL również na wersji dev."
+            "title": "Sesja wygasa sama po 7 dniach",
+            "description": "Strona sama sprawdza, czy sesja nie wygasła, zamiast czekać, aż wejdziesz na konkretną zakładkę. Po wygaśnięciu znikają avatar, licznik i przycisk admina. Dotyczy to też wersji deweloperskiej."
           },
           {
             "type": "bugfix",
-            "title": "Naprawa wiecznego ekranu ładowania na stronie dev",
-            "description": "React.lazy był tworzony wewnątrz komponentu (nowy fetch przy każdym renderze → wieczny spinner), a DevGuard zwracał null zamiast false dla braku sesji. Oba błędy naprawione — niezalogowany użytkownik widzi LoginPage zamiast wiszącego ekranu ładowania."
+            "title": "Naprawiono wieczne ładowanie strony",
+            "description": "Strona могла wciągać się w kręćko i ładować w nieskończoność. Poprawiono dwa błędy w kodzie. Osoba niezalogowana widzi teraz ekran logowania zamiast wiszącego ładowania."
           },
           {
             "type": "bugfix",
-            "title": "Redirect /api/* → funkcje Netlify",
-            "description": "Frontend wołał funkcje przez /api/*, ale Netlify wystawia je tylko pod /.netlify/functions/* — każdy endpoint (verify-admin, kos-store, announce, ably-token-request) zwracał 404. Dodany redirect w netlify.toml; odblokowuje panel admina w KOS, realtime (LIVE) i ogłoszenia."
+            "title": "Naprawiono błędy „nie znaleziono”",
+            "description": "Strona szukała części usług pod jednym adresem, a serwer udostępniał je pod innym, więc wszystkie zwracały błąd. Naprawiono to jednym przepisaniem adresu. Działają się teraz panel admina w listach osób, aktualizacje na żywo i ogłoszenia."
           },
           {
             "type": "bugfix",
-            "title": "Naprawa zamrożenia po wylogowaniu",
-            "description": "Wylogowanie robiło location.href = '#/' — gdy byłeś już na stronie głównej, hash się nie zmieniał i nie było przeładowania. Teraz pełny reload na czysty URL (location.replace), koniec z wiszącym ekranem ładowania po logout."
+            "title": "Naprawiono wylogowanie",
+            "description": "Po wylogowaniu strona zawieszała się na ekranie ładowania, jeśli już wcześniej była na stronie głównej. Teraz wylogowanie przeładowuje stronę od nowa i zawsze kończy się poprawnie."
           },
           {
             "type": "feature",
-            "title": "Rozbudowany system admina: wiele serwerów + auto-admin",
-            "description": "ZPK_ADMIN_ROLE_IDS obsługuje role przypisane do konkretnych serwerów (guildId:roleId) oraz nową zmienną ZPK_GUILD_IDS. Właściciel serwera lub osoba z uprawnieniem ADMINISTRATOR dostaje panel admina automatycznie — bez podawania ID ról, nawet bez tokena bota."
+            "title": "Adminowie dostają uprawnienia sami",
+            "description": "Uprawnienia można przypisać do konkretnego serwera Discord. Właściciel serwera albo osoba z uprawnieniem ADMINISTRATOR dostaje panel admina automatycznie — nie trzeba wpisywać żadnych numerów ról."
           },
           {
             "type": "security",
-            "title": "Wersje DEV w changelogu chronione",
-            "description": "Zakładka DEV Versions widoczna tylko dla członków serwera deweloperskiego (is_dev_member). Osoby spoza serwera widzą stylizowaną blokadę z przyciskiem logowania przez Discord, po zalogowaniu zakładka odblokowuje się od razu."
+            "title": "Wersje deweloperskie pod blokadą",
+            "description": "Zakładka z wersjami deweloperskimi jest widoczna tylko dla członków serwera deweloperskiego. Pozostali widzą zablokowaną zakładkę z przyciskiem logowania przez Discord. Po zalogowaniu odblokowuje się od razu."
           },
           {
             "type": "improvement",
-            "title": "Diagnostyka statusu realtime",
-            "description": "Pigułka STANDBY pokazuje teraz powód braku połączenia w tooltipie (np. ABLY_NOT_CONFIGURED, błąd tokena) oraz stan ŁĄCZENIE podczas nawiązywania połączenia — zamiast zgadywania, co jest nie tak."
+            "title": "Widać, dlaczego brak połączenia",
+            "description": "Placzkę przy aktualizacjach na żywo rozwija się po najechaniu myszą i pokazuje powód, dla którego połączenie nie działa. Podczas łączenia pojawia się osobny stan „łączenie”. Koniec ze zgadywaniem, co jest nie tak."
           },
           {
             "type": "improvement",
-            "title": "Lokalny dev przez netlify-cli",
-            "description": "Nowy skrypt npm run dev uruchamia CRA razem z funkcjami Netlify (netlify dev) — /api/* działa lokalnie tak jak na produkcji, a KOS od razu widzi weryfikację admina."
+            "title": "Prostsze uruchamianie strony lokalnie",
+            "description": "Nowe polecenie npm run dev uruchamia stronę razem z zapleczem, więc adresy używane na stronie działają też na komputerze programisty. Listy osób od razu widzą sprawdzanie uprawnień admina."
           }
         ]
       },
@@ -827,18 +831,18 @@
         "changes": [
           {
             "type": "security",
-            "title": "Token Auth dla realtime (Ably)",
-            "description": "Frontend nie trzyma już żadnego klucza Ably — łączy się przez krótkożyjące tokeny (TTL 1h, tylko odczyt kanałów) wydawane przez nową funkcję /api/ably-token-request. Klucz ROOT nigdy nie opuszcza backendu, a przechwycony token nie może publikować."
+            "title": "Bezpieczne połączenie na żywo",
+            "description": "Strona nie przechowuje już klucza dostępowego u siebie. Żąda on od serwera tymczasowej przepustki, która działa godzinę i pozwala tylko oglądać. Pełny klucz zostaje po stronie serwera, a przechwycona przepustka niczego nie może opublikować."
           },
           {
             "type": "bugfix",
-            "title": "Usunięcie klucza Ably z bundla produkcyjnego",
-            "description": "Klucz subscribe-only trafiał do builda przez .env.local. Klucz dev przeniesiony do .env.development.local (ładowany tylko przy npm start) — bundel produkcyjny jest czysty, żaden klucz nie wycieka do kodu strony."
+            "title": "Klucz nie jest w kodzie strony",
+            "description": "Klucz potrzebny do odbierania aktualizacji trafiał do kodu strony wgranego na serwer. Przeniesiono go do pliku, który działa tylko na komputerze podczas prac nad stroną. Wersja wgrana na serwer jest teraz czysta."
           },
           {
             "type": "bugfix",
-            "title": "Poprawka działania realtime",
-            "description": "Usunięcie martwej zmiennej w warstwie realtime (warning ESLint) oraz stabilniejsze przełączanie między token auth a fallbackiem klucza na localhost."
+            "title": "Poprawki w aktualizacjach na żywo",
+            "description": "Usunięto fragment kodu, którego nikt nie używał, a który podświetlał się przy pracach nad stroną. Przełączanie między nowym sposobem połączenia a starym, używanym na komputerze programisty, działa teraz stabilniej."
           }
         ]
       },
@@ -848,68 +852,68 @@
         "changes": [
           {
             "type": "improvement",
-            "title": "Szybszy start i płynna nawigacja",
-            "description": "Lazy-loading wszystkich podstron (code-splitting — mniejszy bundle startowy), automatyczny scroll na górę po zmianie strony oraz płynne animacje przejść między podstronami."
+            "title": "Szybsze uruchamianie strony",
+            "description": "Strona wczytuje tylko to, co jest potrzebne na danej podstronie, więc startuje szybciej. Po zmianie strony przewija się do góry, a przejście między podstronami jest płynne."
           },
           {
             "type": "feature",
-            "title": "Badge użytkownika: avatar + licznik sesji",
-            "description": "W navbarze avatar z Discorda, licznik czasu do wygaśnięcia sesji (7 dni) aktualizowany na żywo oraz globalny status połączenia realtime (LIVE/STANDBY)."
+            "title": "Twoje konto w górnym pasku",
+            "description": "W górnym pasku jest teraz avatar z Discorda. Obok widoczny jest licznik pokazujący, za ile dni wygaśnie sesji, oraz oznaczenie, czy strona jest połączone na żywo."
           },
           {
             "type": "feature",
-            "title": "KOS: KOPIUJ NAZWĘ i sortowanie",
-            "description": "Przycisk kopiujący nick celu do schowka jednym kliknięciem oraz sortowanie listy (A-Z / Z-A) obok filtrów OSOBY/FRAKCJE."
+            "title": "Kopiowanie nazwiska i sortowanie",
+            "description": "Przycisk przy celu kopiuje jego nick do schowka jednym kliknięciem. Obok filtrów osób i frakcji jest sortowanie listy od A do Z i odwrotnie."
           },
           {
             "type": "feature",
-            "title": "KOS na żywo dla adminów",
-            "description": "Weryfikacja roli admina przy każdym wejściu na stronę (nadanie roli na Discordzie działa bez wylogowania) oraz natychmiastowe odświeżanie listy przez Ably."
+            "title": "Listy osób na żywo",
+            "description": "Strona sprawdza uprawnienia admina przy każdym wejściu, więc nadanie roli na Discordzie działa bez wylogowania. Zmiany na liście osób pojawiają się od razu, u wszystkich."
           },
           {
             "type": "feature",
-            "title": "Dzwonek ogłoszeń",
-            "description": "Historia ogłoszeń frakcji (z Netlify Blobs) dla wszystkich odwiedzających oraz formularz nadawania ogłoszeń bezpośrednio ze strony dla administratorów (INFO/OSTRZEŻENIE/KRYTYCZNE)."
+            "title": "Ogłoszenia frakcji",
+            "description": "Każdy odwiedzający może zobaczyć wcześniejsze ogłoszenia frakcji. Administrator nadaje je z formularza na stronie, wybierając poziom: informacja, ostrzeżenie albo sprawa krytyczna."
           },
           {
             "type": "feature",
-            "title": "WarLogs: wyszukiwarka i filtry",
-            "description": "Wyszukiwanie po przeciwniku, powodzie, członkach i MVP oraz filtr wyniku wojny (wygrana/przegrana/remis)."
+            "title": "Wyszukiwanie w raportach wojennych",
+            "description": "W raportach wojennych można szukać po przeciwniku, powodzie, członkach i nagrodzie MVP. Dostępny jest też filtr wyniku: wygrana, przegrana albo remis."
           },
           {
             "type": "improvement",
-            "title": "Przycisk WRÓĆ NA GÓRĘ",
-            "description": "Pływający przycisk pojawiający się po przewinięciu strony, płynnie wracający na górę."
+            "title": "Powrót na górę strony",
+            "description": "Po przewinięciu pokazuje się pływający przycisk, który płynnie wraca na górę strony."
           },
           {
             "type": "security",
-            "title": "Pakiet zabezpieczeń",
-            "description": "CORS z allowlistą domen, rate limiting na wszystkich funkcjach, limit rozmiaru body, audit log działań adminów oraz nagłówki bezpieczeństwa (CSP, HSTS, X-Frame). Błędy serwera zwracają generyczny kod bez wycieku stack trace."
+            "title": "Zestaw zabezpieczeń",
+            "description": "Strona przyjmuje dane tylko z znanych adresów i ogranicza liczbę zapytań, żeby nikt nie zalewał jej requestami. Działania adminów są zapisywane w dzienniku. Błędy serwera pokazują tylko krótki kod, a nie szczegóły, które mogłyby komuś pomóc."
           },
           {
             "type": "bugfix",
-            "title": "Naprawa logowania przez Discorda",
-            "description": "Naprawa błędu NO_TOKEN_RECEIVED po poprawnym zalogowaniu, pełne odświeżenie strony z czystym URL oraz poprawki odświeżania sesji."
+            "title": "Naprawiono logowanie przez Discorda",
+            "description": "Po poprawnym zalogowaniu wyskakiwał błąd o braku potwierdzenia. Naprawiono go, a strona po zalogowaniu przeładowuje się z czystym adresem. Poprawiono też odświeżanie sesji."
           },
           {
             "type": "feature",
-            "title": "Bramka wersji deweloperskiej",
-            "description": "Wersja dev dostępna tylko dla członków serwera deweloperskiego (DevGuard) — baner DEV BUILD dla uprawnionych, blokada dla reszty."
+            "title": "Wersja deweloperska pod zamek",
+            "description": "Wersja strony dla członków serwera deweloperskiego jest zamknięta dla pozostałych. Uprawnieni widzą oznaczenie „wersja deweloperska”, reszta widzi blokadę."
           },
           {
             "type": "feature",
-            "title": "Warunki Korzystania i Polityka Prywatności",
-            "description": "Nowe strony /terms i /privacy z jasnym opisem, jakie dane zbieramy (i czego nie zbieramy), z linkami na ekranie logowania."
+            "title": "Warunki Korzystania i prywatność",
+            "description": "Powstały dwie nowe strony: Warunki Korzystania i Polityka Prywatności. Opisują one wprost, jakie dane zbieramy, a jakich nie zbieramy. Linki do nich są na ekranie logowania."
           },
           {
             "type": "improvement",
-            "title": "Q&A: nowe narzędzia",
-            "description": "Wyszukiwarka pytań, rozwijanie/zwijanie wszystkich oraz kopiowanie odpowiedzi jednym kliknięciem."
+            "title": "Ułatwienia w pytaniach i odpowiedziach",
+            "description": "W sekcji z pytaniami jest wyszukiwarka, przycisk rozwijania i zwijania wszystkich odpowiedzi oraz kopiowanie pojedynczej odpowiedzi jednym kliknięciem."
           },
           {
             "type": "bugfix",
             "title": "Drobne poprawki",
-            "description": "Prawdziwy link Discord (discord.gg/A3wE5mGryB) w całej stronie, nowa treść kroków rekrutacji w About, usunięcie przycisków YouTube/TikTok oraz filtr kosmetycznych logów Ably w trybie dev."
+            "description": "Link do Discorda w całej stronie prowadzi teraz na prawdziwy adres. Krok rekrutacji na stronie o nas ma nową treść. Usunięto przyciski YouTube i TikTok. W wersji deweloperskiej wyciszono zbędne komunikaty techniczne."
           }
         ]
       },
@@ -919,38 +923,38 @@
         "changes": [
           {
             "type": "feature",
-            "title": "Baza KOS z panelami administracyjnymi",
-            "description": "Pełna strona KOS: cele osobiste i frakcyjne, akta (dossier), system dowodów (zrzuty ekranu, YouTube, Medal.tv, Discord, inne linki) oraz panel zarządzania tylko dla adminów."
+            "title": "Strona KOS z celami",
+            "description": "Powstała pełna strona KOS: cele wobec osób i wobec innych frakcji, akta osób oraz dowody w postaci zrzutów ekranu i linków z YouTube, Medal.tv i Discorda. Panel do zarządzania jest tylko dla administratorów."
           },
           {
             "type": "feature",
-            "title": "Weryfikacja ról przez Discorda",
-            "description": "Funkcja Netlify verify-admin: dodawanie i usuwanie celów tylko dla posiadaczy ról administracyjnych — sprawdzanie ról przez bota Discord."
+            "title": "Sprawdzanie ról przez Discord",
+            "description": "Dodawanie i usuwanie celów jest dostępne tylko dla osób z uprawnieniami administracyjnymi. Strona sprawdza to samo, pytając bota na Discordzie."
           },
           {
             "type": "feature",
-            "title": "Wspólna chmura celów (Netlify Blobs)",
-            "description": "kos-store: baza celów KOS wspólna dla wszystkich graczy (koniec z per-przeglądarka), z automatycznym fallbackiem na dane lokalne."
+            "title": "Wspólna lista celów",
+            "description": "Cele KOS są zapisywane w chmurze i widać je z każdego komputera, a nie tylko na tym jednym, na którym je dodano. Gdy chmura zawiedzie, strona po cichu korzysta z danych ze swoich."
           },
           {
             "type": "feature",
-            "title": "Realtime przez Ably",
-            "description": "Integracja WebSocketów (klucz subscribe-only w przeglądarce, publikacja po stronie serwera): ogłoszenia, aktywność frakcji i zmiany KOS na żywo."
+            "title": "Aktualizacje bez odświeżania",
+            "description": "Ogłoszenia, toczące się wydarzenia frakcji i zmiany na liście celów pojawiają się na stronie same, bez odświeżania."
           },
           {
             "type": "feature",
-            "title": "Ogłoszenia na żywo",
-            "description": "Funkcja announce.js: administratorzy nadają ogłoszenia, które jako toasty trafiają do wszystkich odwiedzających — z historią w Netlify Blobs."
+            "title": "Ogłoszenia dla wszystkich",
+            "description": "Administrator nadaje ogłoszenie, a ono pojawia się u wszystkich odwiedzających jako wyskakujący komunikat. Wszystkie ogłoszenia zapisują się w historii."
           },
           {
             "type": "feature",
-            "title": "Upload dowodów",
-            "description": "Funkcja upload-evidence: wysyłanie zdjęć dowodów przez Catbox bezpośrednio z panelu zarządzania KOS."
+            "title": "Wgrywanie zdjęć dowodów",
+            "description": "Zdjęcia dowodów można wysyłać bezpośrednio z panelu zarządzania listą osób."
           },
           {
             "type": "improvement",
-            "title": "Nowe logo i branding ZPK",
-            "description": "Logo frakcji (logo192/logo512), odchudzone tło hero oraz aktualizacja manifest.json."
+            "title": "Nowe logo frakcji",
+            "description": "Strona ma nowe logo ZPK w dwóch rozmiarach. Tło na górze strony jest lżejsze. Poprawiono też dane odpowiadające za wygląd strony zainstalowanej na telefonie."
           }
         ]
       },
@@ -960,53 +964,53 @@
         "changes": [
           {
             "type": "improvement",
-            "title": "Rebranding UI — Tactical HUD",
-            "description": "Pełna przebudowa wyglądu wszystkich podstron (Hero, About, QA, Regulamin, Kadra, War Logs, Security, Navbar, LoadingScreen) w klimacie taktycznego HUD: scanlines, neonowe obramowania, glass morphism, efekt glitch i elementy sci-fi. Wymieniono też tło hero i dodano nowe logo frakcji."
+            "title": "Nowy wygląd całej strony",
+            "description": "Przebudowaliśmy wygląd wszystkich zakładek: strony głównej, „O nas”, pytań i odpowiedzi, regulaminu, kadry, raportów z walk, bezpieczeństwa, górnego menu i ekranu ładowania. Całość ma styl wojskowego ekranu sterowania: świecące ramki, przeszklone tła, delikatne linie jak na starym monitorze i efekty z filmów science-fiction. Zmieniliśmy też tło na stronie głównej i dodaliśmy nowe logo frakcji."
           },
           {
             "type": "feature",
-            "title": "Baza KOS v2",
-            "description": "Przebudowa bazy KOS: rozwijane powody (ZOBACZ WIĘCEJ), system dowodów (zrzuty ekranu, YouTube, Medal.tv, linki do wiadomości Discord i inne). Usunięto status, ostatnio widziany, poziom zagrożenia, notatki terenowe i incydenty."
+            "title": "Przebudowana lista celów KOS",
+            "description": "Przy każdym celu na liście KOS można rozwinąć powód kliknięciem „ZOBACZ WIĘCEJ” i zobaczyć dowody: zrzuty ekranu, filmy z YouTube i Medal.tv albo linki do wiadomości na Discordzie. Usunęliśmy natomiast status, informację o ostatnim widzeniu, poziom zagrożenia, notatki terenowe i incydenty."
           },
           {
             "type": "feature",
-            "title": "Panel zarządzania KOS (tylko dla adminów)",
-            "description": "Przycisk ZARZĄDZAJ LOKALNIE: dodawanie i usuwanie celów bez edycji kodu, zapis w przeglądarce (localStorage), własne powody (custom reasons) oraz reset do domyślnych celów z kodu. Funkcja jest WYŁĄCZONA dla zwykłych użytkowników - blokada TYLKO ADMIN."
+            "title": "Dodawanie celów bez dotykania kodu",
+            "description": "Admini mają przycisk „ZARZĄDZAJ LOKALNIE”, który pozwala dodawać i usuwać cele KOS bez zmieniania kodu strony. Zapisane zmiany zostają w pamięci przeglądarki, można też wpisać własny powód i wrócić do wyjściowej listy. Zwykłym użytkownikom ta opcja jest ukryta — dostęp ma tylko admin."
           },
           {
             "type": "feature",
-            "title": "Weryfikacja administratorów Discord",
-            "description": "Dodawanie i usuwanie celów KOS tylko dla administratorów serwera - sprawdzanie ról przez bota Discord (funkcja Netlify verify-admin). Ochrona przed trollami, weryfikacja po stronie serwera."
+            "title": "Tylko administratorzy Discorda",
+            "description": "Dodawanie i usuwanie celów KOS jest dostępne tylko dla administratorów naszego serwera Discord. Ich uprawnienia sprawdza bot po stronie serwera, a nie w przeglądarce — to zabezpieczenie przed osobami, które chciałyby dodawać cele bez uprawnień."
           },
           {
             "type": "feature",
-            "title": "Upload zdjęć dowodów",
-            "description": "Wysyłanie zdjęć dowodów bezpośrednio z panelu zarządzania - automatyczny hosting przez Catbox (funkcja Netlify upload-evidence), bez konieczności zakładania konta."
+            "title": "Wgrywanie zdjęć dowodów",
+            "description": "Zdjęcia dowodów można wysyłać wprost z panelu zarządzania. Strona zapisuje je na zewnętrznym serwerze (Catbox), więc nie trzeba nigdzie zakładać konta."
           },
           {
             "type": "feature",
-            "title": "Nowe typy dowodów",
-            "description": "Dodano nowe typy linków dowodów: wiadomość na Discordzie oraz dowolny inny link - obok istniejących YouTube i Medal.tv, z kolorowymi wyróżnikami."
+            "title": "Więcej rodzajów dowodów",
+            "description": "Poza filmami z YouTube i Medal.tv można dodać link do wiadomości na Discordzie oraz dowolny inny link. Rodzaje dowodów wyróżniają się różnymi kolorami, żeby łatwo je odróżnić."
           },
           {
             "type": "improvement",
-            "title": "Strona w 100% po polsku",
-            "description": "Wyłączono selektor języków i zablokowano stronę na języku polskim - koniec międzynarodowości."
+            "title": "Strona tylko po polsku",
+            "description": "Wyłączyliśmy przełącznik języków. Strona jest teraz wyłącznie po polsku."
           },
           {
             "type": "feature",
-            "title": "Integracja z Netlify (GitHub → Netlify)",
-            "description": "Dodano funkcje serwerowe Netlify (verify-admin, upload-evidence) w pełni kompatybilne z wdrożeniem GitHub → Netlify, wraz ze zmiennymi środowiskowymi dla bota Discord."
+            "title": "Dwie usługi na serwerze",
+            "description": "Dodaliśmy dwie części strony, które działają po stronie serwera: sprawdzanie ról administratorów Discorda i wgrywanie zdjęć dowodów. Działają tak samo po wgraniu zmian z GitHuba na Netlify, czyli na hosting naszej strony. Do bota Discorda potrzebne są też kilka ukrytych ustawień z danymi, których nie trzymamy w kodzie."
           },
           {
             "type": "bugfix",
             "title": "Naprawa zdjęć dowodów",
-            "description": "Poprawiono ścieżki obrazów (przeniesione do public/kos/), naprawiono wyświetlanie zdjęcia Kerainff oraz priorytet celów z kodu nad nieaktualnymi danymi w localStorage."
+            "description": "Naprawiliśmy ładowanie zdjęć dowodów — przeniesliśmy ich pliki w inne miejsce na stronie i poprawiliśmy zdjęcie Kerainffa, które się nie pokazywało. Naprawiliśmy też sytuację, w której strona pokazywała nieaktualne cele zapisane wcześniej w przeglądarce zamiast tych z najnowszej wersji."
           },
           {
             "type": "bugfix",
-            "title": "Poprawki techniczne",
-            "description": "Naprawiono błąd sprawdzania ról administratora (operator przecinkowy), naprawiono testy (kompatybilność react-router v7 z Jest), dodano brakujące ikony logo i branding ZPK w manifest.json."
+            "title": "Drobne naprawy techniczne",
+            "description": "Naprawiliśmy błąd, przez który sprawdzanie ról administratora działało niepoprawnie. Poprawiliśmy też testy, czyli automatyczne sprawdzanie kodu po każdej zmianie. Dodaliśmy brakujące ikony logo i nazwę ZPK, żeby strona miała poprawną ikonę i nazwę na ekranie telefonu."
           }
         ]
       },
@@ -1016,13 +1020,13 @@
         "changes": [
           {
             "type": "improvement",
-            "title": "Ulepszenie stylizacji strony internetowej",
-            "description": "Ulepszono wygląd strony internetowej, aby wyglądał podobnie do logu frakcji. Oraz dodano elementy sci-fi związane z kosmosem itd"
+            "title": "Wygląd nawiązuje do logo",
+            "description": "Dopracowaliśmy wygląd strony, żeby pasował do logo frakcji. Dodaliśmy też kilka kosmicznych, science-fiction elementów."
           },
           {
             "type": "improvement",
-            "title": "Drobna zmiana w KOS",
-            "description": "Dodano do KOS'u frakcję"
+            "title": "Drobiazg na liście KOS",
+            "description": "Do listy KOS dodaliśmy frakcję."
           }
         ]
       },
@@ -1032,18 +1036,18 @@
         "changes": [
           {
             "type": "feature",
-            "title": "Discord Auth Gate",
-            "description": "Zaimplementowano system logowania przez Discord wymagający członkostwa w oficjalnym serwerze frakcji. Cała strona jest ukryta za bramką bezpieczeństwa."
+            "title": "Wejście tylko przez Discord",
+            "description": "Żeby wejść na stronę, trzeba zalogować się przez Discord i być członkiem oficjalnego serwera frakcji. Bez tego cała strona pozostaje zamknięta."
           },
           {
             "type": "feature",
-            "title": "Historia Frakcji",
-            "description": "Dodano nową stronę z interaktywną linią czasu przedstawiającą historię operacyjną Zjednoczona Polska Korona."
+            "title": "Historia frakcji",
+            "description": "Jest nowa strona z osią czasu. Można się po niej przesuwać i przejść przez historię Zjednoczonej Polska Korony."
           },
           {
             "type": "feature",
-            "title": "Baza Danych KOS",
-            "description": "Wdrożono system śledzenia zagrożeń (KOS) z możliwością wyszukiwania i filtrowania celów wysokiego priorytetu."
+            "title": "Lista celów KOS",
+            "description": "Pojawiła się lista niebezpiecznych osób, czyli KOS. Można na niej szukać konkretnego nicka i wybierać cele według priorytetu."
           }
         ]
       },
@@ -1053,12 +1057,12 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "Poprawki UI na mobile",
-            "description": "Naprawiono błąd, przez który nagłówek i przyciski wystawały poza krawędź ekranu na telefonach."
+            "title": "Naprawa wyświetlania na telefonie",
+            "description": "Na telefonach nagłówek i przyciski wystawały poza ekran. Naprawiliśmy to, teraz mieszczą się na całej szerokości telefonu."
           },
           {
-            "title": "Drobna poprawka w loading screen",
-            "description": "Poprawiono tekst w loading screen (dodano 3 brakujące kropki w System gotowy)"
+            "title": "Poprawka na ekranie ładowania",
+            "description": "Dopisaliśmy trzy brakujące kropki przy napisie „System gotowy” na ekranie ładowania."
           }
         ]
       },
@@ -1068,38 +1072,38 @@
         "changes": [
           {
             "type": "feature",
-            "title": "Rebranding: Zjednoczona Polska Korona",
-            "description": "Oficjalna zmiana nazwy z '303rd Division' na 'Zjednoczona Polska Korona' w całym projekcie, w tym w systemie tłumaczeń, nagłówkach i powiadomieniach systemowych."
+            "title": "Nowa nazwa frakcji",
+            "description": "Zmieniliśmy nazwę z „303rd Division” na „Zjednoczona Polska Korona”. Nowa nazwa pojawiła się wszędzie: w nagłówkach, w komunikatach i na wszystkich tłumaczeniach strony."
           },
           {
             "type": "feature",
-            "title": "Tactical Command Center",
-            "description": "Transformacja strony głównej w system dowodzenia HUD. Dodano panele danych (Status Połączenia, Uprawnienia), animację bootowania systemu oraz Mission Ticker."
+            "title": "Strona główna jak panel dowodzenia",
+            "description": "Strona główna wygląda teraz jak panel dowodzenia. Dostała panele ze statusem połączenia i uprawnieniami, animację uruchamiania systemu oraz przewijający się pasek z zadaniami."
           },
           {
             "type": "feature",
-            "title": "War Log System v2",
-            "description": "Rozbudowany system logów wojennych z nowym layoutem dwukolumnowym, statystykami MVP oraz szczegółowymi raportami w formie terminala."
+            "title": "Nowe raporty z walk",
+            "description": "Raporty z walk mają teraz dwa bloki ułożone obok siebie, statystyki najlepszego gracza (MVP) oraz szczegóły wyświetlane tekstem jak w terminalu."
           },
           {
             "type": "feature",
-            "title": "System Security & Anti-Cheat",
-            "description": "Wdrożenie warstwy ochronnej blokującej dostęp do kodu (F12, Right-Click) z autorskim systemem ostrzeżeń HUD: SECURITY_BREACH_DETECTED."
+            "title": "Ochrona przed podszywaniem się",
+            "description": "Zablokowaliśmy otwieranie podglądu kodu strony klawiszem F12 i menu pod prawym przyciskiem myszy. Gdy ktoś spróbuje to zrobić, pojawia się ostrzeżenie „SECURITY_BREACH_DETECTED”."
           },
           {
             "type": "improvement",
-            "title": "Global Tactical UI Overhaul",
-            "description": "Pełna modernizacja wizualna stron About, QA, Staff i Regulamin. Dodano scanlines, neonowe obramowania i interaktywne elementy HUD."
+            "title": "Odświeżenie kilku zakładek",
+            "description": "Odświeżyliśmy wygląd zakładek „O nas”, „Q&A”, „Kadra” i „Regulamin”. Dostały świecące ramki, delikatne linie jak na starym monitorze i elementy, na które można najechać myszą."
           },
           {
             "type": "improvement",
-            "title": "Final Mobile Optimization",
-            "description": "Naprawiono błędy z-index menu, ulepszono skalowanie tytułów (clamp) oraz dopasowano przyciski dla ekranów poniżej 480px. Menu mobilne otrzymało wyraźną ikonę 'X'."
+            "title": "Poprawki na telefonach",
+            "description": "Naprawiliśmy błędy, przez które jedno menu zasłaniało inne elementy albo chowało się pod nimi. Tytuły skalują się razem z ekranem, a przyciski są wygodne na małych ekranach. Menu w telefonie ma wyraźny krzyżyk do zamykania."
           },
           {
             "type": "improvement",
-            "title": "UX i Nav-System",
-            "description": "Ulepszony mobile menu UX z bezpiecznymi marginesami dla selektora języka oraz animacjami nawigacji 'Unit Navigation System'."
+            "title": "Wygodniejsze menu",
+            "description": "Menu w telefonie jest wygodniejsze: przełącznik języka ma teraz miejsce i nie nachodzi na inne przyciski, a przechodzenie między zakładkami towarzyszy płynna animacja."
           }
         ]
       },
@@ -1109,28 +1113,28 @@
         "changes": [
           {
             "type": "improvement",
-            "title": "Integracja i18n Changelog",
-            "description": "Przeniesienie wszystkich danych changelog do plików i18n JSON - usunięcie duplikacji z podejściem single source of truth"
+            "title": "Jedno miejsce na wpisy",
+            "description": "Wszystkie wpisy changelog trzymamy teraz w jednym miejscu. Wcześniej ten sam tekst był powielony w kilku miejscach, więc trzeba go było poprawiać wielokrotnie."
           },
           {
             "type": "improvement",
-            "title": "Changelog wielojęzyczny",
-            "description": "Pełne tłumaczenia dla wszystkich 17 wersji dev i opisów w obu lokalizacjach angielskiej i polskiej"
+            "title": "Tłumaczone wpisy changelog",
+            "description": "Wszystkie wpisy changelog i ich opisy są tłumaczone na polski i angielski — łącznie 17 wersji."
           },
           {
             "type": "improvement",
-            "title": "Dynamiczne ładowanie danych",
-            "description": "Wdrożone i18n.getResourceBundle() do dynamicznego ładowania danych changelog - wsparcie przełączania języka bez przeładowania"
+            "title": "Zmiana języka bez przeładowania",
+            "description": "Zmiana języka działa od razu, bez przeładowywania całej strony. Wpisach changelog towarzyszy wczytanie treści z plików z tłumaczeniami."
           },
           {
             "type": "improvement",
-            "title": "(Prawie) Pełna obsługa telefonów",
-            "description": "Kompletna responsywność dla wszystkich komponentów - zoptymalizowane dla telefonów ≤480px z prawidłowym spacing, skalowaniem typografii i interakcjami przyjazną dla dotyku"
+            "title": "Lepsze działanie na telefonie",
+            "description": "Wszystkie elementy strony dostosowują się do małego ekranu. Poprawiliśmy odstępy, wielkość tekstu i to, co trzeba dotykać palcem, żeby było to wygodne."
           },
           {
             "type": "bugfix",
-            "title": "Naprawa obsługi typu danych",
-            "description": "Dodano fallback typu dla badge'ów entry - zapobiega błędom undefined przy ładowaniu z zagnieżdżonych obiektów i18n"
+            "title": "Naprawa błędów przy wczytywaniu",
+            "description": "Naprawiliśmy błąd, przez który małe etykiety przy wpisach changelog mogły się nie pojawić albo wywracać stronę. Teraz, jeśli jakiejś danych zabraknie, pojawia się tekst zastępczy."
           }
         ]
       },
@@ -1140,18 +1144,18 @@
         "changes": [
           {
             "type": "improvement",
-            "title": "Naprawa mobilna About & Regulations",
-            "description": "Naprawiono przepełnienie tytułu pod navbarem na urządzeniach mobilnych - dostosowano margin-top i padding dla sekcji hero"
+            "title": "Tytuły nie zlewają się z menu",
+            "description": "Na telefonach tytuł w górnej części strony zlewał się z menu. Przesunęliśmy treść niżej i dodaliśmy wokół niej miejsce."
           },
           {
             "type": "improvement",
-            "title": "Skalowanie typografii",
-            "description": "Ulepszone skalowanie fontów za pomocą clamp() dla tekstu responsywnego - tytuły skalują się między 1rem-1.2rem na telefonach"
+            "title": "Tekst dopasowany do ekranu",
+            "description": "Wielkość czcionki teraz sama dopasowuje się do ekranu. Na telefonie tytuły mieszczą się w przedziale od niewielkiej do średniej wielkości."
           },
           {
             "type": "bugfix",
-            "title": "Pozycjonowanie tytułu hero",
-            "description": "Dodano margin-top aby zapobiec ukryciu tekstu pod fixed navbar (80px desktop, 65px tablet, 60px mobile)"
+            "title": "Tekst nie ginie pod menu",
+            "description": "Treść na górze strony chowała się pod przyklejonym menu. Przesunęliśmy ją w dół: o 80 pikseli na komputerze, 65 na tablecie i 60 na telefonie."
           }
         ]
       },
@@ -1161,18 +1165,18 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "Breakpoint hamburgera navbara",
-            "description": "Naprawiono krytyczny błąd gdzie menu hamburgera pojawiało się na desktopie (było @media 960px, teraz @media 768px)"
+            "title": "Menu hamburgera znika z komputera",
+            "description": "Trzy paski menu pokazywały się też na komputerze, gdzie są zbędne. Zmieniliśmy moment, w którym menu się zwija, i na dużym ekranie widać teraz pełną nawigację."
           },
           {
             "type": "improvement",
-            "title": "Responsywne wysokości navbara",
-            "description": "Zoptymalizowane wysokości navbar: 80px (desktop >768px), 65px (tablet 481-768px), 60px (mobile ≤480px)"
+            "title": "Wysokość menu dopasowana do ekranu",
+            "description": "Górne menu ma różne wysokości w zależności od ekranu: 80 pikseli na komputerze, 65 na tablecie i 60 na telefonie."
           },
           {
             "type": "improvement",
-            "title": "Skalowanie logo",
-            "description": "Rozmiary logo dostosowane: 45px → 32px → 28px na breakpointach dla lepszego wyświetlania na mobilach"
+            "title": "Mniejsze logo na małych ekranach",
+            "description": "Logo zmniejsza się razem z ekranem: 45 pikseli na komputerze, 32 na tablecie i 28 na telefonie."
           }
         ]
       },
@@ -1182,23 +1186,23 @@
         "changes": [
           {
             "type": "feature",
-            "title": "System War Logs - Kompletny",
-            "description": "Dodana strona War Logs z rozszerzalnymi kartami pokazującymi przeciwnika, mapę, wynik (WIN/LOSS/EASY_WIN), czas trwania, MVP i powód"
+            "title": "Strona z raportami z walk",
+            "description": "Jest strona z raportami z walk. Każdy raport to karta, która rozwinie się po kliknięciu i pokaże przeciwnika, mapę, wynik, czas trwania, najlepszego gracza i powód."
           },
           {
             "type": "feature",
-            "title": "Szczegóły War Log Modal",
-            "description": "Wdrożony widok modal z dwukolumnowym layoutem (sidebar z obrazem + statistyką, główna zawartość z siatką członków i briefingiem)"
+            "title": "Szczegóły pojedynczego raportu",
+            "description": "Po kliknięciu raportu otwiera się okno ze szczegółami. Po lewej stronie jest zdjęcie i statystyki, po prawej lista uczestników i opis walki."
           },
           {
             "type": "improvement",
-            "title": "Responsywny layout siatki",
-            "description": "Siatka war logs: auto-fill (350px min) → jedna kolumna na mobilach z zoptymalizowanym paddingiem kart"
+            "title": "Karty raportów na telefonie",
+            "description": "Na dużym ekranie raporty ustawiają się w kilku kolumnach obok siebie, a na telefonie jedna pod drugą. Na małych ekranach zmniejszyliśmy też odstępy wewnątrz kart."
           },
           {
             "type": "improvement",
-            "title": "Globalny responsywny padding",
-            "description": "Ustandaryzowany padding na wszystkich komponentach: 30px → 20px → 15px na breakpointach 768px i 480px"
+            "title": "Odstępy dopasowane do ekranu",
+            "description": "Odstępy na stronie są teraz jednakowe: 30 pikseli na komputerze, 20 na tablecie i 15 na telefonie."
           }
         ]
       },
@@ -1208,18 +1212,18 @@
         "changes": [
           {
             "type": "feature",
-            "title": "Przeprojektowanie LoadingScreen",
-            "description": "Zastąpiono terminal-style loading graficznym interfejsem: pulsującym logo, paskiem postępu (0-100%), 8-stopniowymi komunikatami postępu"
+            "title": "Nowy ekran ładowania",
+            "description": "Ekran ładowania wygląda teraz jak grafika, a nie jak tekst w terminalu. Jest pulsujące logo i pasek postępu od 0 do 100 procent."
           },
           {
             "type": "improvement",
-            "title": "Efekty animacji ładowania",
-            "description": "Dodano animację pulseLogo na logo, efekt glitch na tytule, animację linii skanowania na ekranie, tło gradientu radialnego"
+            "title": "Ruch na ekranie ładowania",
+            "description": "Logo delikatnie pulsuje, tytuł miga jak stary ekran, przez planszę przebiega linia skanowania, a w tle jest ciemne tło rozświetlone w środku."
           },
           {
             "type": "improvement",
-            "title": "Komunikaty postępu",
-            "description": "Wdrożono 8 komunikatów statusu cyklujących się wraz ze wzrostem postępu: Initializing → Connecting → Loading Assets → itd."
+            "title": "Komunikaty podczas ładowania",
+            "description": "Podczas ładowania zmieniają się krótkie komunikaty o tym, co dzieje się w tle — od uruchamiania, przez łączenie się, po wczytywanie danych. Jest ich osiem."
           }
         ]
       },
@@ -1229,23 +1233,23 @@
         "changes": [
           {
             "type": "feature",
-            "title": "Wdrożenie systemu Staff",
-            "description": "Zbudowany kompletny katalog pracowników z 14+ kategoriami ról: Faction Command, Co-Leaders, Administrators, Moderators, itd."
+            "title": "Strona z listą kadry frakcji",
+            "description": "Pojawiła się strona z członkami kadry. Role są poukładane w ponad 14 kategorii — od dowództwa frakcji, przez współliderów i administratorów, po moderatorów."
           },
           {
             "type": "feature",
-            "title": "Struktura danych członka kadry",
-            "description": "Utworzono staffData z: id, imię, rola, obraz avatar, nazwa użytkownika Roblox, identyfikator użytkownika Roblox, ranga w grze"
+            "title": "Dane o każdej osobie z kadry",
+            "description": "Każda osoba z kadry ma opis: imię, rolę, zdjęcie, nazwę konta i identyfikator w Robloxie oraz ranga w grze."
           },
           {
             "type": "feature",
-            "title": "Modal członka kadry",
-            "description": "Dodano szczegółowe widoki modalne z sidezbarem (avatar, statystyki profilu) i główną zawartością (opis, osiągnięcia, informacje o randze)"
+            "title": "Okno ze szczegółami osoby",
+            "description": "Po kliknięciu w osobę otwiera się okno ze szczegółami. Po lewej stronie jest zdjęcie i krótkie dane, po prawej opis, osiągnięcia i informacje o randze."
           },
           {
             "type": "improvement",
-            "title": "Layout siatki kadry",
-            "description": "Responsywna siatka z auto-fill i minmax: 280px (desktop) → 250px (tablet) → jedna kolumna (mobile)"
+            "title": "Układ kart kadry",
+            "description": "Karty kadry układają się w rzędzie na komputerze, w węższym rzędzie na tablecie, a na telefonie jedna pod drugą."
           }
         ]
       },
@@ -1255,23 +1259,23 @@
         "changes": [
           {
             "type": "feature",
-            "title": "Strona Regulamin",
-            "description": "Zbudowana kompleksowa strona regulaminu/zasad serwera z 3 kolorowymi sekcjami reguł (zielona, cyan, różowa) i sticky footer"
+            "title": "Strona z regulaminem",
+            "description": "Jest osobna strona z zasadami serwera. Podzieliliśmy zasady na trzy sekcje w różnych kolorach: zielonym, turkusowym i różowym."
           },
           {
             "type": "feature",
-            "title": "System kart reguł",
-            "description": "Utworzono karty reguł z numerami sekcji, kolorowymi punktorami, animacjami hover, animowanym wjazdem elementu"
+            "title": "Karty z zasadami",
+            "description": "Zasady są wypisane na osobnych kartach z numerami i kolorowymi kropkami. Karty wjeżdżają na stronę z animacją i reagują na najechanie myszą."
           },
           {
             "type": "feature",
-            "title": "Panel ostrzegawczy",
-            "description": "Dodano czerwony panel ostrzegawczy podkreślający krytyczne reguły dotyczące konsekwencji i listy KOS (Kill on Sight)"
+            "title": "Czerwone ostrzeżenie",
+            "description": "Na stronie jest czerwony pasek z ostrzeżeniem. Podkreśla najważniejsze zasady: co grozi za złamanie regulaminu i że część osób jest na liście KOS."
           },
           {
             "type": "improvement",
-            "title": "Efekty glass morphism",
-            "description": "Ulepszony interfejs z efektami rozmycia, gradientami nakładki, świeceniami neon i backdrop-filter na nowoczesny wygląd"
+            "title": "Nowoczesny wygląd strony",
+            "description": "Strona jest nowocześniejsza: tła są rozmyte jak szkło, z gradientami i świecącymi krawędziami."
           }
         ]
       },
@@ -1281,18 +1285,18 @@
         "changes": [
           {
             "type": "feature",
-            "title": "System Q&A/FAQ",
-            "description": "Dodana rozszerzalna strona Q&A z elementami FAQ pokazującymi pary pytań/odpowiedzi z gładkimi animacjami"
+            "title": "Strona z pytaniami i odpowiedziami",
+            "description": "Jest strona z pytaniami i odpowiedziami. Kliknięcie w pytanie rozwija odpowiedź z płynną animacją."
           },
           {
             "type": "improvement",
-            "title": "Pełna integracja i18n",
-            "description": "Zintegrowany i18next dla wsparcia polskiego/angielskiego z persistencją localStorage (klucz i18nextLng)"
+            "title": "Język polski i angielski",
+            "description": "Strona działa w dwóch językach: polskim i angielskim. Wybór języka zapamiętujemy w przeglądarce, więc po powrocie zostaje ten sam."
           },
           {
             "type": "feature",
-            "title": "Selektor języka",
-            "description": "Utworzony komponent LanguageSelector z przyciskami flag dla szybkiego przełączania języka"
+            "title": "Przełącznik języka z flagami",
+            "description": "Na stronie pojawił się przełącznik z flagami — jednym kliknięciem zmienia się język."
           }
         ]
       },
@@ -1302,18 +1306,18 @@
         "changes": [
           {
             "type": "feature",
-            "title": "Strona About",
-            "description": "Zbudowana strona About z sekcją hero, zawartością 'Kim jesteśmy?', listą funkcji, informacjami organizacyjnymi i przyciskiem Discorda"
+            "title": "Strona o klanie",
+            "description": "Powstała strona opowiadająca o klanie. Są na niej powitanie, odpowiedź na pytanie kim jesteśmy, lista tego co robimy, informacje organizacyjne i przycisk prowadzący na Discord."
           },
           {
             "type": "improvement",
-            "title": "Estetyka Dark Neon",
-            "description": "Zastosowany schemat kolorów #00ff66 zielony militarny z akcentami cyan, świeceniami neon (text-shadow), glass morphism i stylem cyberpunk"
+            "title": "Ciemny klimat strony",
+            "description": "Strona dostała ciemne tło i wojskową zieleń z błękitnymi akcentami. Napisy delikatnie się świecą, a półprzezroczyste panele dodają futurystycznego charakteru."
           },
           {
             "type": "improvement",
-            "title": "Setup typografii",
-            "description": "Skonfigurowane czcionki: Orbitron (nagłówki), Chakra Petch (interfejs), Share Tech Mono (monospace) z odpowiednimi fallbackami"
+            "title": "Nowe kroje pisma",
+            "description": "Wybraliśmy trzy fonty: jeden do nagłówków, jeden do reszty strony i jeden do tekstu wyświetlanego jako kod. Jeśli któryś się nie wczyta, strona użyje fontu zapasowego."
           }
         ]
       },
@@ -1323,18 +1327,18 @@
         "changes": [
           {
             "type": "feature",
-            "title": "Sekcja Hero",
-            "description": "Stworzony hero landing page z nazwą organizacji, tekstem powitalnym i 3 przyciskami CTA (Discord, YouTube, TikTok)"
+            "title": "Powitanie na startowej stronie",
+            "description": "Na samej górze jest duży powitanie z nazwą klanu i krótkim tekstem. Pod nim są trzy przyciski: Discord, YouTube i TikTok."
           },
           {
             "type": "feature",
-            "title": "Responsywny Navbar",
-            "description": "Zbudowany fixed navbar z logo, nazwą organizacji, linkami nawigacyjnymi (Home, About, Staff, itd.), dropdown języków"
+            "title": "Pasek menu u góry",
+            "description": "Menu zostaje na górze ekranu nawet przy przewijaniu. Ma logo, nazwę klanu, linki do kolejnych zakładek i wybór języka."
           },
           {
             "type": "feature",
-            "title": "Menu hamburgera",
-            "description": "Wdrożone mobilne menu hamburgera które przełącza linki nawigacyjne na małych ekranach z gładką animacją slide"
+            "title": "Menu na telefonie",
+            "description": "Na małych ekranach linki chowają się za ikoną trzech kresek. Po kliknięciu menu wysuwa się płynnie."
           }
         ]
       },
@@ -1344,18 +1348,18 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "Naprawy layoutu i spacing",
-            "description": "Naprawiono niespójności marginesów i paddingu na komponentach - skorygowano misaligned elementy i problemy białej przestrzeni"
+            "title": "Porządki w odstępach",
+            "description": "Poprawiliśmy odstępy między elementami. Coś było przesunięte, a coś miało za dużo pustego miejsca wokół."
           },
           {
             "type": "bugfix",
-            "title": "Alignment CSS Grid",
-            "description": "Naprawiono problemy alignment CSS Grid w komponentach staff i rules - prawidłowe spanning wierszy/kolumn"
+            "title": "Kafelki Kadry i Regulaminu",
+            "description": "Na podstronie Kadry i w Regulaminie kafelki były niedopasowane do siatki. Układają się teraz równo, w prawidłowych rzędach i kolumnach."
           },
           {
             "type": "improvement",
-            "title": "Konsystencja komponentów",
-            "description": "Ustandaryzowana spacing i sizing komponentów dla ujednoliconego wyglądu na wszystkich stronach"
+            "title": "Spójny wygląd stron",
+            "description": "Elementy mają wszędzie taką samą wielkość i takie same odstępy. Wszystkie strony wyglądają więc tak samo."
           }
         ]
       },
@@ -1365,18 +1369,18 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "Problemy React Component",
-            "description": "Naprawiono błędy renderowania komponentów - skorygowano problemy zarządzania stanem i re-render"
+            "title": "Naprawione wyświetlanie elementów",
+            "description": "Część elementów strony wyświetlała się błędnie albo odświeżała się w niewłaściwym momencie. Naprawiliśmy to."
           },
           {
             "type": "bugfix",
-            "title": "Zachowanie zamknięcia modal",
-            "description": "Naprawiono modals nie zamykające się poprawnie - dodano odpowiednie event handlery i funkcje czyszczenia"
+            "title": "Okna da się już zamykać",
+            "description": "Wyskakujące okna nie zawsze zamykały się tak, jak powinny. Naprawiliśmy je."
           },
           {
             "type": "improvement",
-            "title": "Użycie React Hooks",
-            "description": "Zoptymalizowane useEffect i useState calls - usunięto niepotrzebne zależności i memory leaks"
+            "title": "Lżejszy kod strony",
+            "description": "Wyczyściliśmy kod z niepotrzebnych powtórzeń. Strona nie zużywa teraz coraz więcej pamięci podczas działania."
           }
         ]
       },
@@ -1386,18 +1390,18 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "Korekty stylowania CSS",
-            "description": "Naprawiono problemy stylowania: złe kolory, brakujące obramowania, nieprawidłowe cienie - czyszczenie konfliktów CSS"
+            "title": "Kolory, ramki i cienie",
+            "description": "Część elementów miała złe kolory, brakujące obwódki albo źle wyglądające cienie. Poprawiliśmy to i uporządkowaliśmy style, które się nawzajem nadpisywały."
           },
           {
             "type": "bugfix",
-            "title": "Problemy schematu kolorów",
-            "description": "Skorygowane wartości kolorów: referencje military-green, kolory tekstu, gradienty tła teraz konsystentne"
+            "title": "Ujednolicone kolory",
+            "description": "Odcienie wojskowej zieleni, kolory tekstu i tła są teraz takie same na całej stronie. Wcześniej miejscami się różniły."
           },
           {
             "type": "improvement",
-            "title": "Fine-tuning breakpoint",
-            "description": "Dostosowane responsive breakpoints dla lepszego doświadczenia tablet/mobile - zoptymalizowane media queries 768px i 480px"
+            "title": "Lepiej na tablecie i telefonie",
+            "description": "Poprawiliśmy momenty, w których strona zmienia układ na węższych ekranach. Wygląda lepiej na tablecie i telefonie."
           }
         ]
       },
@@ -1407,18 +1411,18 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "Drobne poprawki błędów",
-            "description": "Naprawiono małe problemy: typo w tekście, nieprawidłowe ścieżki obrazów, przerwane linki nawigacyjne"
+            "title": "Drobne poprawki",
+            "description": "Poprawiliśmy literówki, naprawiliśmy zdjęcia, które się nie wczytywały, i linki, które prowadziły donikąd."
           },
           {
             "type": "bugfix",
-            "title": "Czyszczenie błędów konsoli",
-            "description": "Usunięto ostrzeżenia konsoli o brakujących kluczach w listach, przestarzałych metodach lifecycle, błędach walidacji propów"
+            "title": "Mniej ostrzeżeń w kodzie",
+            "description": "Usunęliśmy ostrzeżenia, które programiści widzieli podczas pracy nad stroną. Były to błędy w listach, przestarzałe fragmenty kodu i źle przekazane dane."
           },
           {
             "type": "improvement",
-            "title": "Jakość kodu",
-            "description": "Ulepszona konsystencja kodu i usunięte martwe gałęzie kodu pozostawione z poprzednich iteracji"
+            "title": "Porządki w kodzie",
+            "description": "Skasowaliśmy fragmenty kodu, które zostały z wcześniejszych wersji i już nic nie robiły. Zapis jest teraz jednolity."
           }
         ]
       },
@@ -1428,18 +1432,18 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "Optymalizacja Framer Motion",
-            "description": "Usunięto nieużywane animacje Framer Motion z komponentów aby zmniejszyć rozmiar bundle i poprawić wydajność"
+            "title": "Wyrzucone nieużywane animacje",
+            "description": "Strona miała animacje, z których nikt nie korzystał. Usunęliśmy je, żeby strona była lżejsza i działała szybciej."
           },
           {
             "type": "improvement",
-            "title": "Redukcja wielkości bundle",
-            "description": "Wyeliminowano zbędne warianty motion i konfiguracje animacji - zmniejszono ~50KB z outputu build"
+            "title": "Strona lżejsza o 50 KB",
+            "description": "Wyczyściliśmy pliki z animacjami. Odejmujemy około 50 KB, więc strona wczytuje się szybciej."
           },
           {
             "type": "improvement",
-            "title": "Boost wydajności",
-            "description": "Uproszczone animacje skoncentrowane na sekcjach krytycznych - ulepszone wyniki Core Web Vitals"
+            "title": "Szybsze ładowanie",
+            "description": "Animacje zostawiliśmy tylko tam, gdzie naprawdę się przydają, a resztę upraszczamy. Pomiar szybkości strony wypadł lepiej."
           }
         ]
       },
@@ -1449,18 +1453,18 @@
         "changes": [
           {
             "type": "improvement",
-            "title": "Druga runda testowania",
-            "description": "Kompleksowa faza testowania 2: przetestowano wszystkie strony, modale, responsive breakpoints na różnych urządzeniach"
+            "title": "Drugie sprawdzenie strony",
+            "description": "Drugi raz przeszliśmy stronę rękami. Sprawdziliśmy wszystkie podstrony, wyskakujące okna i wygląd na różnych ekranach."
           },
           {
             "type": "bugfix",
-            "title": "Naprawy edge case",
-            "description": "Naprawiono problemy znalezione podczas testowania: mobile layout breaks, modal interaction bugs, problemy przełączania języka"
+            "title": "Naprawy z testów",
+            "description": "Naprawiliśmy rzeczy wykryte podczas testów. Układ rozjeżdżał się na telefonie, wyskakujące okna zachowywały się dziwnie, a przełączanie języka sprawiało problem."
           },
           {
             "type": "improvement",
-            "title": "Testowanie doświadczenia użytkownika",
-            "description": "Przetestowano user flows: nawigacja, interakcje formularzy, otwieranie/zamykanie modali - zweryfikowano gładkie doświadczenie"
+            "title": "Testowane zwykłe użycie strony",
+            "description": "Przeszliśmy to, co robi zwykły gość: klikanie po menu, wypełnianie formularzy i zamykanie okien. Wszystko działa bez zacinania."
           }
         ]
       },
@@ -1470,18 +1474,18 @@
         "changes": [
           {
             "type": "improvement",
-            "title": "Pierwsza runda testowania",
-            "description": "Inicjalna kompleksowa faza testowania 1: zweryfikowano renderowanie komponentów, przepływy nawigacji, responsive design"
+            "title": "Pierwsze sprawdzenie strony",
+            "description": "Pierwszy obchód strony. Sprawdziliśmy, czy wszystkie elementy się wyświetlają, czy menu działa i jak strona wygląda na węższych ekranach."
           },
           {
             "type": "bugfix",
-            "title": "Znalezione problemy krytyczne",
-            "description": "Zidentyfikowano i udokumentowano krytyczne problemy do naprawienia: hamburger menu, zachowanie modala, responsywne przerwy"
+            "title": "Lista znalezionych usterek",
+            "description": "Zapisaliśmy najważniejsze usterki do naprawy: menu na telefonie, zachowanie wyskakujących okien i przejścia między układami ekranów."
           },
           {
             "type": "improvement",
-            "title": "Zapewnienie jakości",
-            "description": "Ustanowiono procedury testowania i utworzono test cases dla przyszłych iteracji QA"
+            "title": "Prosty plan testowania",
+            "description": "Ustaliliśmy, jak będziemy testować stronę. Przygotowaliśmy też listę rzeczy do sprawdzenia przy kolejnych zmianach."
           }
         ]
       },
@@ -1491,41 +1495,87 @@
         "changes": [
           {
             "type": "feature",
-            "title": "Infrastruktura testowania",
-            "description": "Skonfigurowane Jest + React Testing Library z konfiguracją setupTests.js dla unit testing"
+            "title": "Narzędzia do testów",
+            "description": "Skonfigurowaliśmy programy, które sprawdzają fragmenty strony osobno, zanim trafią na stronę."
           },
           {
             "type": "feature",
-            "title": "Framework QA",
-            "description": "Wdrożony framework quality assurance z test utilities, mock data i test patterns"
+            "title": "Baza pod dalsze testy",
+            "description": "Postawiliśmy podstawy testowania: gotowe pomocniki, przykładowe dane do testów i sprawdzone sposoby pisania kolejnych testów."
           },
           {
             "type": "improvement",
-            "title": "Proces rozwoju",
-            "description": "Ustanowiony workflow testowania i automatyczne procedury sprawdzania przed production builds"
+            "title": "Prostszy sposób pracy",
+            "description": "Ustaliliśmy kolejność pracy: najpierw testy, dopiero potem wersja dla graczy. Sprawdzenie uruchamia się samo."
           }
         ]
       }
     ],
     "release": [
       {
+        "version": "v1.1.2",
+        "date": "1 sty 2027",
+        "changes": [
+          {
+            "type": "bugfix",
+            "title": "Cele i raporty przestają znikać",
+            "description": "Wpis dodany do KOS albo raport wojenny zostaje na stałe. Wcześniej po kilku minutach od dodania mógł zniknąć i trzeba było go wklepywać od nowa. To najważniejsza naprawa w tej wersji."
+          },
+          {
+            "type": "feature",
+            "title": "Raporty wojenne: statystyki, bilans i ranking",
+            "description": "Nad listą raportów pojawił się pasek ze zwycięstwami, porażkami, remisy, ogólną skutecznością i aktualną serią. Po kliknięciu nicku przeciwnika widać bilans spotkań z daną osobą. Oddzielna zakładka pokazuje ranking graczy."
+          },
+          {
+            "type": "feature",
+            "title": "Raport można poprawić zamiast wklepywać od nowa",
+            "description": "Istniejący raport wojenny da się edytować — zmiana nadpisuje wpis, zamiast stawiać obok niego drugi. Lista raportów ma teraz też widok tabeli z sortowaniem po kolumnach."
+          },
+          {
+            "type": "feature",
+            "title": "Zrzuty ekranu wklejane prosto z panelu",
+            "description": "Do raportu można dodać zrzut ekranu, wysyłając go z panelu zarządzania albo wklejając ze schowka. Nie trzeba nigdzie zakładać konta."
+          },
+          {
+            "type": "feature",
+            "title": "Wgrywanie gotowej listy raportów i kasowanie wielu na raz",
+            "description": "W panelu raportów wojennych są nowe zakładki: jedna wgrywa gotową listę z pliku, druga pozwala zaznaczyć kilka wpisów i skasować je razem. Wcześniej wszystko chodziło jeden po drugim."
+          },
+          {
+            "type": "feature",
+            "title": "Wiadomości na Discordzie o nowych wpisach",
+            "description": "Gdy ktoś doda cel w KOS, nowy raport wojenny albo zmieni istniejący wpis, strona wysyła o tym wiadomość na kanał Discord. Usunięcia są milczeniem, żeby przy wgrywaniu setek wpisów kanał nie zasyfił się wiadomościami."
+          },
+          {
+            "type": "feature",
+            "title": "Strona melduje, gdy wyszła nowa wersja",
+            "description": "Jeśli zostawisz stronę otwartą na dłużej, a my wgramy nową wersję, u góry pojawi się pasek z przyciskiem odświeżenia. Strona nigdy nie odświeża się sama, żeby nie zrywać wypełnianego formularza."
+          },
+          {
+            "type": "improvement",
+            "title": "Historia zmian napisana po ludzku",
+            "description": "Wszystkie wpisy w tej historii zmian są przepisane tak, żeby dało się je czytać bez znajomości programowania. Wersje, daty i kolejność zostają bez zmian."
+          }
+        ]
+      },
+      {
         "version": "v1.1.1 hotfix",
         "date": "23 lis 2026",
         "changes": [
           {
             "type": "bugfix",
-            "title": "KOS: usunięte cele nie wracają po odświeżeniu",
-            "description": "Naprawiono logikę seedu w blobStore.js — flaga _seeded chroni przed ponownym dołązaniem usuniętych celów z seeda przy każdym GET. Dodane przez chmurę cele zostają na zawsze."
+            "title": "Usunięte cele w KOS nie wracają",
+            "description": "Skreślony z listy cel nie pojawia się już sam po odświeżeniu strony. Wcześniej przy każdym otworzeniu KOS strona dokładała część celów z początkowej listy. To, co dodano, zostaje na stałe."
           },
           {
             "type": "feature",
-            "title": "War Logs: pola KD w panelu zarządzania chmurą",
-            "description": "Dodano textarea dla enemyKD i memberKD (format JSON lub pipe-separated). Parsowanie w WarLogs.jsx — statystyki wrogów i członków frakcji widoczne w modale raportu."
+            "title": "Wojenne raporty: statystyki KD",
+            "description": "W panelu zarządzania raportami pojawiły się dwa pola na statystyki KD: wroga oraz członków frakcji. Wpisane tam wartości pokazują się w oknie raportu."
           },
           {
             "type": "improvement",
-            "title": "ActivityFeed: synchronizacja z chmurą na starcie",
-            "description": "Feed pobiera live dane z /api/kos-store i /api/war-store przy montowaniu, potem subskrybuje realtime. Pokazuje prawdziwe timestampy z War Logs zamiast 'teraz'."
+            "title": "Aktualności na starcie bez opóźnień",
+            "description": "Strona główna od razu po wejściu pobiera aktualne dane z listy celów i raportów wojennych, a potem aktualizuje się na bieżąco. Wpisom nadawane są prawdziwe godziny z raportów zamiast dopisywanego \"przed chwilą\"."
           }
         ]
       },
@@ -1535,28 +1585,28 @@
         "changes": [
           {
             "type": "feature",
-            "title": "Migracja Ably v2 → v3",
-            "description": "Nowy SDK (@ably/pubsub-device/server), token auth, stateless HTTP publish, usunięty legacy pakiet. Gotowe do rozliczeń MAU."
+            "title": "Nowa wersja połączeń na żywo",
+            "description": "Strona korzysta już z nowszej wersji usługi, przez którą zmiany docierają do wszystkich od razu. Stare pakiety są usunięte, a połączenie działa na krótkich, jednorazowych uprawnieniach. To warunek dalszego rozliczeń usługi."
           },
           {
             "type": "feature",
-            "title": "clientId z Discord (MAU)",
-            "description": "Discord user ID jako clientId w tokenie – wymagane na kontach MAU. Automatyczne ustawianie przy logowaniu, czyszczenie przy wylogowaniu."
+            "title": "Konto z Discorda przy logowaniu",
+            "description": "Przy logowaniu strona sama przypisuje do połączenia Twoje konto z Discorda, a przy wylogowaniu je czyści. Usługa na żywo wymaga tego na kontach rozliczanych od liczby użytkowników."
           },
           {
             "type": "bugfix",
-            "title": "Presence z awatarami na KOS",
-            "description": "Pokazuje awatary/nickname'y użytkowników online zamiast samych ID."
+            "title": "Zamiast numerów widać awatary",
+            "description": "Na liście osób online w KOS widoczne są zdjęcia profilowe i nicki, a nie długie numery kont."
           },
           {
             "type": "improvement",
-            "title": "Poprawiona kolejność wersji w changelogu",
-            "description": "Wersje stabilne: v1.1.0 → v1.0.1 → v1.0.0 (semver)."
+            "title": "Poprawna kolejność wersji",
+            "description": "Wersje stabilne układają się od najnowszej do najstarszej: v1.1.0, potem v1.0.1, na końcu v1.0.0."
           },
           {
             "type": "improvement",
-            "title": "Fallback ORB/STANDBY",
-            "description": "Automatyczny fallback token→subscribe key, strona działa bez realtime bez crashy."
+            "title": "Strona działa też bez połączenia",
+            "description": "Gdy nie da się połączyć na żywo, strona przechodzi w tryb oczekiwania i dalej działa. Nic się nie zacina i nie wyskakuje błąd."
           }
         ]
       },
@@ -1566,28 +1616,28 @@
         "changes": [
           {
             "type": "security",
-            "title": "Logowanie przez Discord z ochroną anty-CSRF",
-            "description": "Parametr state (nonce) w OAuth — wklejony URL z cudzym tokenem nie loguje. Sesja w jednym module z walidacją TTL 7 dni na wszystkich ścieżkach."
+            "title": "Bezpieczne logowanie przez Discord",
+            "description": "Do logowania dołączony jest jednorazowy kod potwierdzający, więc wklejenie cudzego linku z Discorda nie loguje Cię na cudze konto. Sesja trzyma się w jednym miejscu i wygasa po 7 dniach."
           },
           {
             "type": "feature",
-            "title": "ErrorBoundary — koniec białych ekranów",
-            "description": "Błędy pokazują czytelny ekran z przeładowaniem, a stara karta po deployu odświeża się automatycznie."
+            "title": "Koniec białych ekranów",
+            "description": "Gdy coś się zepsuje, strona pokazuje czytelny komunikat z przyciskiem przeładowania zamiast pustego ekranu. Po wgraniu nowej wersji starsza karta odświeża się sama."
           },
           {
             "type": "feature",
-            "title": "/api/health — monitoring magazynu",
-            "description": "Endpoint do monitoringu: ping Netlify Blobs, status 200/503, kontekst deploya i stan klucza Ably."
+            "title": "Sprawdzanie stanu zaplecza",
+            "description": "Strona ma miejsce, z którego widać, czy magazyn danych w chmurze odpowiada i czy połączenie na żywo jest aktywne. Odpowiada po prostu \"wszystko działa\" albo \"coś nie działa\", wraz z informacją o ostatnim wgraniu."
           },
           {
             "type": "improvement",
-            "title": "Architektura backendu",
-            "description": "Adapter Ably zamiast trzech kopii publikacji oraz rejestr definicji store'ów Netlify Blobs — jedna, przetestowana polityka seedu/merge."
+            "title": "Porządek w zapleczu strony",
+            "description": "Wysyłanie danych na żywo ma teraz jedno wspólne miejsce zamiast trzech osobnych kopii. Magazyn danych w chmurze ma jeden opisany sposób łączenia nowych i starych wpisów, przetestowany raz dla wszystkich."
           },
           {
             "type": "improvement",
-            "title": "Panel zarządzania War Logs jako moduł",
-            "description": "Wydzielony WarLogsManagePanel (wzorzec KOSManagePanel) — czystszy kod strony i szybszy rozwój paneli admina."
+            "title": "Panel raportów wojennych osobno",
+            "description": "Panel zarządzania raportami wojennymi ma teraz własny, oddzielny fragment strony — tak jak panel listy celów. Strona jest czytelniejsza, a kolejne poprawki paneli idą szybciej."
           }
         ]
       },
@@ -1597,28 +1647,28 @@
         "changes": [
           {
             "type": "bugfix",
-            "title": "Chmura: zmiany znikały po odświeżeniu",
-            "description": "Najważniejsza naprawa. Zapisy trafiały tylko do pamięci serwera zamiast do chmury, więc dodany cel w KOS znikał po odświeżeniu i u innych graczy, a usunięte wpisy wracały. Dotyczyło to KOS, War Logs i ogłoszeń. Teraz wszystko zapisuje się na stałe i każdy widzi te same dane."
+            "title": "Zapisane zmiany nie znikają",
+            "description": "Najważniejsza naprawa w tej wersji. Zapisy trafiały tylko do pamięci serwera, a nie do chmury, więc dodany cel w KOS znikał po odświeżeniu i u innych graczy, a skreślone wpisy wracały. Dotyczyło to KOS, raportów wojennych i ogłoszeń. Teraz wszystko zapisuje się na stałe i każdy widzi te same dane."
           },
           {
             "type": "bugfix",
-            "title": "Status LIVE zamiast STANDBY",
-            "description": "Zabezpieczenia strony blokowały połączenie czasu rzeczywistego, więc status utykał na STANDBY nawet przy dobrym internecie. Po poprawce LIVE działa na oficjalnej stronie tak samo jak lokalnie."
+            "title": "Status LIVE zamiast zawieszonego",
+            "description": "Zabezpieczenia strony blokowały połączenie na żywo, więc status utykał na trybie oczekiwania nawet przy dobrym łączu. Po poprawce status LIVE działa na oficjalnej stronie tak samo, jak na komputerze podczas testów."
           },
           {
             "type": "bugfix",
-            "title": "Odświeżenie podstrony już nie daje 404",
-            "description": "Odświeżenie strony na podstronie, np. O nas albo KOS, kończyło się błędem 404. To samo dotyczyło linków wysłanych znajomym. Teraz każda podstrona otwiera się poprawnie."
+            "title": "Odświeżenie podstrony bez błędu",
+            "description": "Odświeżenie strony na podstronie, na przykład O nas albo KOS, kończyło się błędem. Tak samo z linkami wysłanymi znajomym. Teraz każda podstrona otwiera się poprawnie."
           },
           {
             "type": "bugfix",
-            "title": "Koniec czerwonego ekranu błędów",
-            "description": "Przechodzenie między podstronami potrafiło wyrzucić czerwony ekran z błędem. Powodem było zamykanie połączenia czasu rzeczywistego w złym momencie. Naprawione u źródła, ekran błędów pokazuje się teraz tylko przy prawdziwych problemach."
+            "title": "Koniec czerwonego ekranu",
+            "description": "Przechodzenie między podstronami potrafiło pokazać czerwony ekran z błędem. Powodem było zamykanie połączenia na żywo w złym momencie. Naprawione u źródła, ekran błędów pokazuje się teraz tylko przy prawdziwych problemach."
           },
           {
             "type": "improvement",
-            "title": "Lepsza widoczność w Google i na Discordzie",
-            "description": "Strona ma teraz opis, mapę podstron (sitemap) i poprawny adres w metadanych. Podgląd linku na Discordzie pokazuje właściwy obrazek zamiast nieistniejącej domeny."
+            "title": "Widoczność w Google i na Discordzie",
+            "description": "Strona ma teraz opis, listę wszystkich podstron dla wyszukiwarek i poprawny wpisany adres. Podgląd linku wysłanego na Discord pokazuje właściwy obrazek zamiast obrazka z nieistniejącej domeny."
           },
           {
             "type": "improvement",
@@ -1644,62 +1694,62 @@
           {
             "type": "feature",
             "title": "Oficjalne uruchomienie strony ZPK",
-            "description": "Pierwsza publiczna wersja oficjalnej strony Zjednoczonej Polskiej Korony. Strona zawiera pełną dokumentację frakcji, regulamin, FAQ, listę kadry oraz historię."
+            "description": "Pierwsza publiczna wersja oficjalnej strony Zjednoczonej Polskiej Korony. Strona zawiera pełną dokumentację frakcji, regulamin, odpowiedzi na najczęstsze pytania, listę kadry oraz historię."
           },
           {
             "type": "feature",
-            "title": "KOS (Kill on Sight) z chmurą",
-            "description": "System listy celów przechowywany w Netlify Blobs. Wspólna baza danych dla wszystkich graczy, aktualizacje w czasie rzeczywistym przez Ably. Admini mogą dodawać i usuwać cele ze strony."
+            "title": "Lista celów w chmurze",
+            "description": "Lista celów KOS, czyli Kill on Sight, trzymana jest w chmurze, więc wszyscy gracze widzą tę samą listę. Zmiany pojawiają się od razu, bez odświeżania. Administratorzy dodają i skreślają cele bezpośrednio ze strony."
           },
           {
             "type": "feature",
-            "title": "War Logs (Logi Wojenne)",
-            "description": "System raportów wojennych z obsługą dowodów (zdjęcia, filmy, linki). Wspólna chmura dla wszystkich graczy. Realtime aktualizacje przez Ably."
+            "title": "Raporty wojenne z dowodami",
+            "description": "Raporty z walk można opisać i dołączyć dowody: zdjęcia, filmy albo linki. Trzymane są w chmurze, wspólne dla wszystkich graczy, a zmiany widać od razu."
           },
           {
             "type": "feature",
-            "title": "System logowania Discord OAuth2",
-            "description": "Logowanie przez Discord z weryfikacją ról administracyjnych. Session management z bezpiecznym tokenem. Strona nie przechowuje haseł, IP ani danych osobowych."
+            "title": "Logowanie przez Discord",
+            "description": "Logowanie odbywa się przez Discord, a strona sprawdza przy nim ROLE z serwera i wystawia bezpieczną kartę sesji. Strona nie przechowuje haseł, adresów IP ani danych osobowych."
           },
           {
             "type": "feature",
-            "title": "Realtime: Ably integration",
-            "description": "Aktualizacje KOS, War Logs i ogłoszeń w czasie rzeczywistym. Token auth przez Netlify Functions (API key nigdy nie opuszcza serwera). Fallback na STANDBY gdy brak połączenia."
+            "title": "Zmiany widoczne od razu",
+            "description": "Lista celów, raporty wojenne i ogłoszenia aktualizują się na żywo u wszystkich naraz. Połączenie otwiera krótkie, jednorazowe uprawnienie wystawiane po stronie serwera, więc klucz do usługi nigdy nie trafia do przeglądarki. Gdy połączenia nie ma, strona przechodzi w tryb oczekiwania."
           },
           {
             "type": "feature",
-            "title": "Activity Feed na stronie głównej",
-            "description": "Sekcja aktywnosci frakcji na stronie glownej pokazujaca najnowsze zmiany w KOS, raportach wojennych i ogloszeniach. Aktualizacje realtime."
+            "title": "Aktualności na stronie głównej",
+            "description": "Na stronie głównej jest sekcja z aktualnościami frakcji: najnowsze zmiany na liście celów, w raportach wojennych i w ogłoszeniach. Odświeża się na bieżąco."
           },
           {
             "type": "feature",
-            "title": "Historia Frakcji: Archiwa Operacyjne",
-            "description": "Dwa rozdziały historii ZPK w narracji trzecioosobowej: Narodziny ZPK (Q2 2026) i Rozbudowa: Community + Klan (Lipiec 2026)."
+            "title": "Historia frakcji w dwóch rozdziałach",
+            "description": "Historia ZPK opowiedziana z boku, jak w relacji: Narodziny ZPK (kwartał drugi 2026) oraz Rozbudowa: Community i Klan (lipiec 2026)."
           },
           {
             "type": "feature",
-            "title": "Cross-platform: pełna responsywność",
-            "description": "Tablety, TV, smartfony, iPhone notch (safe area), prefers-reduced-motion, touch targets 44px+, PWA manifest z maskable icon."
+            "title": "Działa na telefonie i telewizorze",
+            "description": "Strona dopasowuje się do smartfonów, tabletów i telewizorów. Treść nie chowa się pod wycięciem w ekranie iPhone'a, przyciski są wystarczająco duże do dotknięcia, a dla osób wrażliwych na ruch da się go ograniczyć. Stronę można też dodać do ekranu telefonu jak aplikację."
           },
           {
             "type": "feature",
             "title": "Prywatność i bezpieczeństwo",
-            "description": "Privacy Toast, Privacy Banner, Polityka Prywatności, Warunki Korzystania. Strona nie zbiera IP, cookies ani danych osobowych."
+            "description": "Strona ma krótkie powiadomienie o prywatności, baner na wejściu, Politykę Prywatności i Warunki Korzystania. Nie zbiera adresów IP, plików cookie ani danych osobowych."
           },
           {
             "type": "feature",
-            "title": "Discord Widget",
-            "description": "Widget pokazujący liczbę członków online i łączną liczbę członków serwera Discord. Auto-refresh co 60 sekund."
+            "title": "Liczba osób na Discordzie",
+            "description": "Na stronie widać, ilu członków jest online i ile osób jest łącznie na serwerze Discord. Liczby odświeżają się co minutę."
           },
           {
             "type": "feature",
-            "title": "Wielojęzyczność (PL/EN)",
-            "description": "Pełne tłumaczenie strony na język polski i angielski. Automatyczne wykrywanie języka przeglądarki."
+            "title": "Strona po polsku i angielsku",
+            "description": "Cała strona jest tłumaczona na polski i angielski. Język dobiera się sam na podstawie ustawień przeglądarki."
           },
           {
             "type": "improvement",
-            "title": "Regulamin: QoL",
-            "description": "Drukuj, kopiuj, back-to-top, linki do Polityki Prywatności i Warunków Korzystania."
+            "title": "Wygodniejszy regulamin",
+            "description": "Regulamin można wydrukować albo skopiować, na dole jest przycisk powrotu na górę, a w treści linki do Polityki Prywatności i Warunków Korzystania."
           }
         ]
       }
@@ -1710,5 +1760,12 @@
     "subtitle": "Szukany sektor nie istnieje lub został przesunięty do innego układu współrzędnych.",
     "status": "STATUS: SYGNAŁ NIEODNALEZIONY",
     "backHome": "WRÓĆ DO BAZY"
+  },
+  "versionNotice": {
+    "tag": "AKTUALIZACJA",
+    "text": "Strona zaktualizowała się w trakcie Twojej wizyty. Odśwież, żeby zobaczyć zmiany.",
+    "link": "Co się zmieniło",
+    "reload": "Odśwież",
+    "dismiss": "Zamknij"
   }
 }

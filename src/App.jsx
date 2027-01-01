@@ -10,6 +10,7 @@ import PageTitle from './Components/Shared/PageTitle';
 import BackToTop from './Components/Shared/BackToTop';
 import PrivacyToast from './Components/Shared/PrivacyToast';
 import './Components/Shared/PrivacyToast.css';
+import VersionNotice from './Components/Shared/VersionNotice';
 import LoadingScreen from '../src/Components/LoadingScreen/LoadingScreen';
 import SpaceBackground from './Components/Shared/SpaceBackground';
 import { RealtimeProvider } from './Realtime/RealtimeProvider';
@@ -220,6 +221,7 @@ function App() {
         <SpaceBackground />
         <SecurityLayer />
         <PrivacyToast />
+        <VersionNotice />
         {devSite && <DevBanner />}
         <Router>
           <ScrollToTop />

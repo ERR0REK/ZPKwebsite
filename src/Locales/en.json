@@ -185,6 +185,7 @@
       "factionLeaders": "LEADERS",
       "allies": "ALLIES",
       "firepower": "FIREPOWER",
+      "factionMembers": "CLAN ROSTER",
       "close": "CLOSE INTEL"
     },
     "manage": {
@@ -202,6 +203,9 @@
       "customReasonPlaceholder": "Type your own reason...",
       "robloxLinkLabel": "ROBLOX PROFILE LINK",
       "evidenceLabel": "EVIDENCE (one per line)",
+      "membersLabel": "CLAN ROSTER",
+      "membersPlaceholder": "Viper, Phantom, NightHawk\nAlly\nReaper",
+      "membersHint": "Separate nicknames with commas or put one per line. Duplicates and blank lines are ignored (max 100).",
       "evidenceHint": "image|/kos/plik.png or https://...\nyoutube|https://www.youtube.com/watch?v=...|Title\nmedal|https://medal.tv/clips/...|Title\ndiscord|https://discord.com/channels/...|Message title\nother|https://...|Title",
       "addBtn": "ADD TARGET",
   "saveBtn": "SAVE CHANGES",
@@ -1493,6 +1497,52 @@
     ],
     "release": [
       {
+        "version": "v1.1.2",
+        "date": "Jan 1, 2027",
+        "changes": [
+          {
+            "type": "bugfix",
+            "title": "KOS targets and war reports no longer vanish",
+            "description": "Anything you add to KOS or to War Logs now stays permanently. Before, an entry could disappear minutes after you added it and you had to type it in again. This is the main fix in this release."
+          },
+          {
+            "type": "feature",
+            "title": "War Logs: stats, head-to-head record and ranking",
+            "description": "A bar above the list shows wins, losses, draws, overall win rate and the current streak. Clicking an opponent's nickname shows the record against that person. A separate tab ranks players."
+          },
+          {
+            "type": "feature",
+            "title": "Edit a report instead of typing it again",
+            "description": "Existing war reports can be edited — a change overwrites the entry instead of creating a second one. The list also has a table view with sortable columns."
+          },
+          {
+            "type": "feature",
+            "title": "Paste screenshots straight from the panel",
+            "description": "You can attach a screenshot to a report by uploading it from the management panel or pasting it from the clipboard. No account needed anywhere."
+          },
+          {
+            "type": "feature",
+            "title": "Import a full list of reports and delete many at once",
+            "description": "The War Logs panel has new tabs: one imports a ready-made list from a file, the other lets you select several entries and delete them together. Before, everything had to go one at a time."
+          },
+          {
+            "type": "feature",
+            "title": "Discord messages when something is added",
+            "description": "When someone adds a KOS target, a new war report, or edits an existing entry, the site posts a message to your Discord channel. Deletions stay silent so the channel doesn't fill up during bulk imports."
+          },
+          {
+            "type": "feature",
+            "title": "The site tells you when a new version is out",
+            "description": "If you leave the site open and we deploy a new version, a bar appears at the top with a refresh button. The site never refreshes on its own, so it won't wipe out a form you're filling in."
+          },
+          {
+            "type": "improvement",
+            "title": "Changelog written in plain language",
+            "description": "Every entry in this changelog has been rewritten so it can be read without knowing how software is built. Version numbers, dates and order are unchanged."
+          }
+        ]
+      },
+      {
         "version": "v1.1.1 hotfix",
         "date": "Nov 23, 2026",
         "changes": [
@@ -1694,5 +1744,12 @@
     "subtitle": "The requested sector does not exist or has been moved to a different coordinate system.",
     "status": "STATUS: SIGNAL NOT FOUND",
     "backHome": "BACK TO BASE"
+  },
+  "versionNotice": {
+    "tag": "UPDATE",
+    "text": "The site was updated while you were here. Refresh to see what changed.",
+    "link": "What's changed",
+    "reload": "Refresh",
+    "dismiss": "Dismiss"
   }
 }

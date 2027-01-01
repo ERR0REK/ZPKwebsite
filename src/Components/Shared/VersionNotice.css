@@ -1,0 +1,203 @@
+/* src/Components/Shared/VersionNotice.css
+ *
+ * Baner na samej górze viewportu, NAD navbarem (ten jest fixed; top:0,
+ * height 80px, a na węższych ekranach 70/65px). Celowo nie ustawiamy go
+ * „pod navbarem": wysokość navbara zmienia się między breakpointami i
+ * baner musiałby zgadywać, który z nich obowiązuje. Pełnoszeroki pasek na
+ * wierzchu nie potrzebuje tych liczb.
+ *
+ * z-index 1200: nad navbarem (1000) i jego wewnętrznymi elementami (1010),
+ * ale poniżej rozwijanej listy w menu mobilnym (2000) — ta nadal przykrywa.
+ *
+ * Bursztyn (#fbbf24), nie zieleń: zieleń ma PrivacyToast, a ten sam kolor
+ * nosi już „updated" na Discordzie w _lib/notify.js. Jedna semantyka,
+ * jeden kolor w całym produkcie.
+ */
+
+.version-notice {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 30px;
+    background: rgba(6, 8, 12, 0.97);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(251, 191, 36, 0.28);
+    /* Tylko `top` — wejście i wyjście animuje framer-motion (transform +
+     * opacity), a ten przełącznik tylko przesuwa baner w dół, gdy nad nim
+     * pojawia się baner dev. */
+    transition: top 0.3s ease;
+    box-shadow:
+        0 2px 24px rgba(251, 191, 36, 0.08),
+        0 10px 40px rgba(0, 0, 0, 0.55);
+}
+
+/* Na stronie dev ten sam pas na górze zajmuje DevBanner (.dev-banner-full:
+ * fixed; top:0; z-index 9999 — DevBanner.css:9-14). App.jsx przełącza klasę
+ * body.dev-banner-active na czas, gdy baner dev jest pełny, i navbar schodzi
+ * wtedy o 30px (DevBanner.css:4-6). Baner wersji robi dokładnie to samo,
+ * więc oba się nie przykrywają, tylko układają jeden pod drugim. */
+body.dev-banner-active .version-notice {
+    top: 30px;
+}
+
+.version-notice-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(251, 191, 36, 0.1);
+    border: 1px solid rgba(251, 191, 36, 0.22);
+    color: #fbbf24;
+    flex-shrink: 0;
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.15);
+}
+
+.version-notice-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.version-notice-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.55rem;
+    letter-spacing: 2.5px;
+    color: #fbbf24;
+    opacity: 0.75;
+    text-transform: uppercase;
+}
+
+.version-notice-text {
+    font-family: 'Chakra Petch', sans-serif;
+    font-size: 0.86rem;
+    color: #e8edf5;
+    line-height: 1.4;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* Wspólny wygląd akcji — link i przycisk muszą wyglądać jak bracia. */
+.version-notice-link,
+.version-notice-reload {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    font-family: 'Chakra Petch', sans-serif;
+    font-size: 0.74rem;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+    padding: 7px 13px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.version-notice-link {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(232, 237, 245, 0.72);
+}
+
+.version-notice-link:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.28);
+}
+
+.version-notice-reload {
+    background: rgba(251, 191, 36, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    color: #fbbf24;
+}
+
+.version-notice-reload:hover {
+    background: rgba(251, 191, 36, 0.2);
+    border-color: rgba(251, 191, 36, 0.55);
+    color: #fde68a;
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.18);
+}
+
+.version-notice-close {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.4);
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    flex-shrink: 0;
+    border-radius: 3px;
+}
+
+.version-notice-close:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+/* focus-visible zamiast focus: mysz nie powinna widzieć obramowania,
+   klawiatura powinna. */
+.version-notice-link:focus-visible,
+.version-notice-reload:focus-visible,
+.version-notice-close:focus-visible {
+    outline: 2px solid rgba(251, 191, 36, 0.6);
+    outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+    .version-notice {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 10px 16px;
+    }
+
+    .version-notice-body {
+        /* na wąskim ekranie tekst bierze całą szerokość, akcje schodzą pod spód */
+        flex: 1 1 100%;
+        order: 1;
+    }
+
+    .version-notice-icon {
+        order: 0;
+        width: 26px;
+        height: 26px;
+    }
+
+    .version-notice-close {
+        order: 0;
+        margin-left: auto;
+    }
+
+    .version-notice-link {
+        order: 2;
+    }
+
+    .version-notice-reload {
+        order: 3;
+    }
+}
+
+/* Ograniczenie ruchu: AnimatePresence i tak animuje wejście/wyjście w JS,
+   więc tu chodzi tylko o redukcję, jeśli system prosi. */
+@media (prefers-reduced-motion: reduce) {
+    .version-notice-link,
+    .version-notice-reload,
+    .version-notice-close {
+        transition: none;
+    }
+}

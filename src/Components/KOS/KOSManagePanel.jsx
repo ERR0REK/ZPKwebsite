@@ -283,6 +283,26 @@ const KOSManagePanel = ({
                             </div>
                         )}
 
+                        {/* Skład klanu — osobno pod wierszem, na pełną szerokość.
+                            W gridie trzech kolumn textarea dostałaby jedną wąską
+                            kolumnę i pisać się w niej nie dało.
+                            Osobny warunek, a nie druga gałąź trójki: w gałęzi JSX
+                            mogą stać tylko sąsiednie elementy w jednym rodzicu. */}
+                        {manageTab !== 'personal' && (
+                            <div className="manage-field">
+                                <label htmlFor="kos-target-members">{t('kos.manage.membersLabel')}</label>
+                                <textarea
+                                    id="kos-target-members"
+                                    name="members"
+                                    rows={3}
+                                    value={form.membersText}
+                                    onChange={(e) => setForm((f) => ({ ...f, membersText: e.target.value }))}
+                                    placeholder={t('kos.manage.membersPlaceholder')}
+                                />
+                                <p className="paste-hint">{t('kos.manage.membersHint')}</p>
+                            </div>
+                        )}
+
                         <div className="manage-field">
                             <label htmlFor="kos-target-evidence">{t('kos.manage.evidenceLabel')}</label>
                             <textarea

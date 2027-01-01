@@ -1511,6 +1511,65 @@
   text-overflow: ellipsis;
 }
 
+/* --- Lista przeciwników --- */
+/* Korzysta z klasy .warlogs-ranking (kontener + toggle) i .warlogs-ranking-table,
+   więc wygląda jak ranking graczy. Reszta to nadpisania: wiersz jest tu przyciskiem,
+   a kolumn jest siedem zamiast sześciu. Reguły stoją niżej w pliku, więc przy równej
+   specyficzności wygrywają z .warlogs-ranking-row — dlatego reset ramki jest tu jawny. */
+.warlogs-opponents-head,
+.warlogs-opponents-row {
+  grid-template-columns: 36px 1fr 64px 44px 44px 44px 52px;
+}
+
+.warlogs-opponents-row {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  text-align: left;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.78rem;
+  color: #e8edf5;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.warlogs-opponents-row:hover {
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.warlogs-opponents-row:focus-visible {
+  outline: 2px solid var(--ZPK-gold);
+  outline-offset: -2px;
+}
+
+/* Wybrany przeciwnik = aktywny filtr. Kolor tła ten sam co u hover,
+   ale bez przejścia — ma się odczytać jako stan, nie jako reakcja na kursor. */
+.warlogs-opponents-row.is-active {
+  background: rgba(251, 191, 36, 0.16);
+}
+
+.warlogs-cell-w { color: #4ade80; }
+.warlogs-cell-l { color: #f87171; }
+
+@media (max-width: 600px) {
+  .warlogs-opponents-head,
+  .warlogs-opponents-row {
+    grid-template-columns: 24px 1fr 40px 30px 30px 30px 40px;
+    gap: 4px;
+    font-size: 0.7rem;
+    padding: 7px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .warlogs-opponents-row {
+    transition: none;
+  }
+}
+
 /* --- Upload zdjęcia w formularzu raportu --- */
 .warlogs-img-upload {
   display: flex;

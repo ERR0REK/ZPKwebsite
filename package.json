@@ -28,7 +28,7 @@
     "start": "react-scripts start",
     "dev": "netlify dev",
     "tunnel": "scripts\\start-tunnel.cmd",
-    "build": "react-scripts build",
+    "build": "node scripts/write-version.js && react-scripts build",
     "test": "react-scripts test",
     "test:e2e": "playwright test",
     "test:e2e:local": "TEST_ENV=local playwright test",

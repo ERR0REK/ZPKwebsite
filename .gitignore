@@ -7,9 +7,16 @@
 
 # testing
 /coverage
+/test-results
+test
 
 # production
 /build
+
+# Artyfakt buildu — generuje go scripts/write-version.js przy każdym
+# `npm run build`. Znacznik czasu i SHA commita zmieniają się za każdym
+# deployem, więc committowanie tego pliku to same konflikty.
+/public/version.json
 
 # misc
 .DS_Store

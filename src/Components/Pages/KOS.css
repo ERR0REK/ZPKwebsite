@@ -996,6 +996,54 @@
     opacity: 0.9;
 }
 
+/* --- Skład klanu (teczka celu) --- */
+/* Chipy zamiast jednej długiej linii: przy 100 nickach lista zawija się
+   zamiast ciągnąć się w jedną linijkę, a każdy nick zostaje osobnym klockiem
+   i da się go zczytać wzrokiem. */
+.intel-members {
+    margin-bottom: 30px;
+}
+
+.intel-members-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.intel-members-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--ZPK-gold);
+    text-transform: uppercase;
+}
+
+.intel-members-count {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim, rgba(255, 255, 255, 0.5));
+}
+
+.intel-members-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.intel-members-chip {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: #fff;
+    padding: 5px 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(251, 191, 36, 0.25);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
 .close-intel-btn {
     width: 100%;
     background: var(--ZPK-red);

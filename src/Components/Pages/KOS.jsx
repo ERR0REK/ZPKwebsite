@@ -68,6 +68,7 @@ const EMPTY_FORM = {
     leaders: '',
     allies: '',
     firepower: '',
+    membersText: '',
     evidenceText: ''
 };
 
@@ -227,6 +228,31 @@ const serializeEvidence = (evidence) =>
         })
         .filter(Boolean)
         .join('\n');
+
+// Skład klanu. Admin wpisuje nicki po przecinku albo po jednym w linii —
+// oba zapisy są równie wygodne, więc nie zmuszamy do wyboru.
+// Max 100: to lista ludzi, nie artykuł w encyklopedii, a taki limit trzyma
+// wpis w rozsądnym rozmiarze i nie pozwala przypadkowo wkleić całego Discorda.
+const MAX_KOS_MEMBERS = 100;
+
+const parseMembers = (text) => {
+    const seen = new Set();
+    const out = [];
+    String(text || '')
+        .split(/[\n,]/)
+        .map((nick) => nick.trim())
+        .forEach((nick) => {
+            if (!nick) return;
+            const key = nick.toLowerCase();
+            if (seen.has(key)) return; // "Viper" i "viper" to ta sama osoba
+            seen.add(key);
+            out.push(nick);
+        });
+    return out.slice(0, MAX_KOS_MEMBERS);
+};
+
+// Odwrotność parseMembers: cel → tekst do pola składu (tryb edycji).
+const serializeMembers = (members) => (members || []).join(', ');
 
 // Przycisk kopiowania nazwy celu — 1 klik = nick w schowku.
 // Z fallbackiem dla przeglądarek bez navigator.clipboard (http).
@@ -541,6 +567,10 @@ const KOS = () => {
                 allies: form.allies.trim() || '???',
                 firepower: form.firepower.trim() || 'UNKNOWN'
             };
+            // Skład zapisujemy tylko, gdy coś w nim jest: pusta lista to szum,
+            // a jej brak czyta się jako "admin składu nie podał".
+            const members = parseMembers(form.membersText);
+            if (members.length) newTarget.members = members;
         }
         const section = manageTab === 'personal' ? 'personal' : 'faction';
         // Daty: createdAt zostaje z pierwotnego wpisu, updatedAt = teraz.
@@ -625,6 +655,7 @@ const KOS = () => {
             leaders: target.intel?.leaders || '',
             allies: target.intel?.allies || '',
             firepower: target.intel?.firepower || '',
+            membersText: serializeMembers(target.members),
             evidenceText: serializeEvidence(target.evidence)
         });
     };
@@ -773,7 +804,8 @@ const KOS = () => {
         }
     };
 
-    // Szukanie: nazwa, powód (także klucz), dane klanu (liderzy, sojusz, siła).
+    // Szukanie: nazwa, powód (także klucz), dane klanu (liderzy, sojusz, siła),
+    // a razem ze składem — dzięki temu nick jednego gracza wyciągnie jego klan.
     const matchesSearch = (target) => {
         const q = searchTerm.trim().toLowerCase();
         if (!q) return true;
@@ -784,7 +816,8 @@ const KOS = () => {
             target.reasonKey || '',
             target.intel?.leaders || '',
             target.intel?.allies || '',
-            target.intel?.firepower || ''
+            target.intel?.firepower || '',
+            (target.members || []).join(' ')
         ].join(' ').toLowerCase();
         return haystack.includes(q);
     };
@@ -943,6 +976,9 @@ const KOS = () => {
                 lines.push(`${t('kos.intel.factionLeaders')}: ${selectedTarget.intel?.leaders ?? '???'}`);
                 lines.push(`${t('kos.intel.allies')}: ${selectedTarget.intel?.allies ?? '???'}`);
                 lines.push(`${t('kos.intel.firepower')}: ${selectedTarget.intel?.firepower ?? 'UNKNOWN'}`);
+                if (selectedTarget.members?.length) {
+                    lines.push(`${t('kos.intel.factionMembers')} (${selectedTarget.members.length}): ${selectedTarget.members.join(', ')}`);
+                }
             }
             if (selectedTarget.type === 'personal' && selectedTarget.robloxLink) {
                 lines.push(`${t('kos.intel.robloxProfile')}: ${selectedTarget.robloxLink}`);
@@ -1160,6 +1196,20 @@ const KOS = () => {
                                 <span className="info-label">{t('kos.intel.firepower')}:</span>
                                 <span className="info-val">{target.intel?.firepower ?? 'UNKNOWN'}</span>
                             </div>
+                            {target.members?.length > 0 && (
+                                <div className="info-row">
+                                    <span className="info-label">{t('kos.intel.factionMembers')}:</span>
+                                    {/* Na karcie tylko dwa nicki i licznik — pełną listę
+                                        pokazuje teczka. Cały skład jest też w atrybucie
+                                        title, więc da się go zczytać bez otwierania. */}
+                                    <span className="info-val" title={target.members.join(', ')}>
+                                        {target.members.slice(0, 2).join(', ')}
+                                        {target.members.length > 2
+                                            ? ` +${target.members.length - 2}`
+                                            : ''}
+                                    </span>
+                                </div>
+                            )}
                         </div>
                     )}
                     {renderEvidenceStrip(target)}
@@ -1576,6 +1626,29 @@ const KOS = () => {
                                     </div>
                                 )}
                             </div>
+
+                            {/* Pełny skład klanu. Poza intel-grid, bo to lista,
+                                a nie para etykieta–wartość: 100 nicków w komórce
+                                siatki złożyłoby się w nieczytelny klocek. */}
+                            {selectedTarget.type === 'faction' && selectedTarget.members?.length > 0 && (
+                                <div className="intel-members">
+                                    <div className="intel-members-head">
+                                        <span className="intel-members-label">
+                                            {t('kos.intel.factionMembers')}
+                                        </span>
+                                        <span className="intel-members-count">
+                                            ({selectedTarget.members.length})
+                                        </span>
+                                    </div>
+                                    <ul className="intel-members-list">
+                                        {selectedTarget.members.map((nick) => (
+                                            <li className="intel-members-chip" key={nick.toLowerCase()}>
+                                                {nick}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
 
                             {renderEvidenceSection(selectedTarget.evidence)}
 

@@ -39,6 +39,7 @@ const {
   removeEntry,
 } = require("./_lib/blobStore");
 const { publish } = require("./_lib/ably");
+const { notifyDiscord } = require("./_lib/notify");
 
 const STORE_NAME = "zpk-kos";
 const LEGACY_KEY = "targets"; // stary pojedynczy klucz (migracja)
@@ -54,16 +55,38 @@ const archiveEntryKey = (type, name) => `${ARCHIVE_PREFIX}${type}/${encodeURICom
 const ABLY_CHANNEL = "zpk-kos-updates";
 
 // Publikuje informację o zmianie na kanał Ably, żeby wszystkie otwarte
-// karty /kos zaktualizowały się natychmiast (live KOS).
-// Adapter nigdy nie rzuca — brak Ably to cichy fallback (lista i tak działa
-// przez odświeżenie / Blobs).
-const publishUpdate = (type, action, targetName) =>
-  publish(ABLY_CHANNEL, "update", {
+// karty /kos zaktualizowały się natychmiast (live KOS), ORAZ — przy dodaniu
+// i edycji — na Discorda. Usunięcie milczy na Discordzie: powód w
+// _lib/notify.js. Adaptery nigdy nie rzucają — brak Ably to cichy fallback
+// (lista i tak działa przez odświeżenie / Blobs), a niedostępny Discord nie
+// może cofnąć zapisu w Blobs. Paczka Ably zostaje nietknięta: discordInfo
+// steruje wyłącznie treścią na Discordzie, więc subskrybenci kanału
+// (ActivityFeed, KOS.jsx, RealtimeProvider) nie widzą żadnej zmiany.
+const publishUpdate = async (type, action, targetName, discordInfo = {}) => {
+  await publish(ABLY_CHANNEL, "update", {
     type, // 'personal' | 'faction'
     action, // 'added' | 'removed'
     name: targetName,
     timestamp: Date.now()
   });
+
+  await notifyDiscord({
+    action: discordInfo.action || action,
+    section:
+      type === "faction" ? "ZPK — KOS · frakcje" : "ZPK — KOS · cele osobiste",
+    title:
+      discordInfo.title ||
+      (action === "removed" ? "USUNIĘTO CEL" : "NOWY CEL W KOS"),
+    description: targetName ? `**${targetName}**` : "—",
+    fields: [
+      {
+        name: "Typ",
+        value: type === "faction" ? "Frakcja" : "Cel osobisty",
+        inline: true,
+      },
+    ],
+  });
+};
 
 // Seed — dane startowe z kodu (fallback gdy Blobs puste)
 const kosSeed = require("./_lib/kosSeed.json");
@@ -121,11 +144,22 @@ const readArchived = async (event) => {
   return groupTargets(entries, ARCHIVE_PREFIX);
 };
 
+// Skład klanu to lista ludzi, więc limit liczy się w nickach, nie w bajtach.
+// Ten sam sufit co w KOS.jsx — inaczej klient i serwer odrzucałyby inne wpisy.
+const MAX_KOS_MEMBERS = 100;
+
 // Sanity check celu — chroni magazyn przed śmieciowymi danymi.
 const isValidTarget = (target, type) => {
   if (!target || typeof target !== "object") return false;
   if (typeof target.name !== "string" || target.name.trim() === "") return false;
   if (type === "faction" && target.intel && typeof target.intel !== "object") return false;
+  // Pola opcjonalne: brak = OK, obecne muszą mieć sens. Wpisy bez "members"
+  // przechodzą walidację bez zmian, więc migracja magazynu nie jest potrzebna.
+  if (type === "faction" && target.members !== undefined) {
+    if (!Array.isArray(target.members)) return false;
+    if (target.members.length > MAX_KOS_MEMBERS) return false;
+    if (target.members.some((m) => typeof m !== "string" || m.trim() === "")) return false;
+  }
   return true;
 };
 
@@ -232,7 +266,9 @@ exports.handler = async (event) => {
           return json(409, { ok: false, error: "CONFLICT" }, {}, event);
         }
         await removeEntry(store, aKey);
-        await publishUpdate(type, "added", name);
+        await publishUpdate(type, "added", name, {
+          title: "PRZYWRÓCONO CEL Z ARCHIWUM",
+        });
         await audit("kos.restore", `${type}: ${name}`, admin.user);
         const { entries } = await readEntryStore(event, KOS_ENTRIES);
         return json(200, { ok: true, ...groupTargets(entries), archived: await readArchived(event) }, {}, event);
@@ -251,19 +287,33 @@ exports.handler = async (event) => {
       // Jeśli wpis zmienił się między odczytem a zapisem (drugi admin),
       // onlyIfMatch zwróci modified:false → 409 zamiast cichego nadpisania.
       let res = await writeEntry(store, key, target, { onlyIfNew: true });
+      // res.modified po samym onlyIfNew mówi wprost, czy cel był nowy.
+      // Zapisujemy to tylko po to, by Discord napisał "nowy" zamiast
+      // "zaktualizowany" — logika zapisu jest nietknięta.
+      let isNew = res.modified;
       if (!res.modified) {
         const existing = await readEntry(store, key);
         if (existing) {
           res = await writeEntry(store, key, target, { onlyIfMatch: existing.etag });
         } else {
+          // Wpis zniknął między próbą a odczytem (ktoś równolegle go usunął) —
+          // ponowny onlyIfNew to faktycznie dodanie, nie edycja.
           res = await writeEntry(store, key, target, { onlyIfNew: true });
+          isNew = res.modified;
         }
       }
       if (!res.modified) {
         return json(409, { ok: false, error: "CONFLICT" }, {}, event);
       }
 
-      await publishUpdate(type, "added", target.name);
+      await publishUpdate(
+        type,
+        "added",
+        target.name,
+        isNew
+          ? { title: "NOWY CEL W KOS" }
+          : { action: "updated", title: "ZAKTUALIZOWANO CEL W KOS" }
+      );
       await audit("kos.add", `${type}: ${target.name}`, admin.user);
 
       const { entries } = await readEntryStore(event, KOS_ENTRIES);

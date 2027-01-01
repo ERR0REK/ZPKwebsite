@@ -147,6 +147,7 @@ const WarLogs = () => {
   // Przeciwnik wybrany kliknięciem w nazwę na karcie (null = wszyscy).
   const [opponentFilter, setOpponentFilter] = useState(null);
   const [showRanking, setShowRanking] = useState(false);
+  const [showOpponents, setShowOpponents] = useState(false);
   // Widok listy: karty (domyślnie) albo tabela z sortowaniem kolumn.
   const [viewMode, setViewMode] = useState("cards");
   const [sortKey, setSortKey] = useState("date");
@@ -250,6 +251,25 @@ const WarLogs = () => {
     [logs, opponentFilter]
   );
   const ranking = useMemo(() => computePlayerRanking(logs), [logs]);
+
+  // Lista przeciwników — jeden wiersz na przeciwnika, bilans liczony z tych samych
+  // raportów, które widzi strona (zero nowych danych, zero zmian serwera).
+  // Kluczem jest znormalizowana nazwa, dokładnie taka, której używa sameOpponent,
+  // inaczej "Viper" i "viper " rozeszłyby się na dwa wiersze.
+  const opponentList = useMemo(() => {
+    const byName = new Map();
+    logs.forEach((log) => {
+      const raw = String(log.opponent || "").trim();
+      if (!raw) return;
+      const key = raw.toLowerCase();
+      const seen = byName.get(key);
+      if (seen) seen.rows.push(log);
+      else byName.set(key, { name: raw, key, rows: [log] });
+    });
+    return [...byName.values()]
+      .map((entry) => ({ name: entry.name, key: entry.key, ...tallyLogs(entry.rows) }))
+      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "pl"));
+  }, [logs]);
 
   // ═══════════════════════════════════════════════════════════
   // 4. Admin — dodawanie raportu
@@ -857,6 +877,52 @@ const WarLogs = () => {
                     <span>{p.kd.toFixed(2)}</span>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {opponentList.length > 0 && (
+          <div className="warlogs-ranking warlogs-opponents">
+            <button
+              className="warlogs-ranking-toggle"
+              onClick={() => setShowOpponents((v) => !v)}
+            >
+              {showOpponents
+                ? "UKRYJ LISTĘ PRZECIWNIKÓW"
+                : `LISTA PRZECIWNIKÓW (${opponentList.length})`}
+            </button>
+            {showOpponents && (
+              <div className="warlogs-ranking-table warlogs-opponents-table">
+                <div className="warlogs-ranking-row warlogs-ranking-head warlogs-opponents-head">
+                  <span>#</span>
+                  <span>PRZECIWNIK</span>
+                  <span>WOJNY</span>
+                  <span>W</span>
+                  <span>P</span>
+                  <span>R</span>
+                  <span>%</span>
+                </div>
+                {opponentList.map((o, i) => {
+                  const active = sameOpponent(o.name, opponentFilter);
+                  return (
+                    <button
+                      type="button"
+                      key={o.key}
+                      className={`warlogs-ranking-row warlogs-opponents-row${active ? " is-active" : ""}`}
+                      onClick={() => setOpponentFilter(active ? null : o.name)}
+                      title="Pokaż bilans i raporty z tym przeciwnikiem"
+                    >
+                      <span>{i + 1}</span>
+                      <span className="warlogs-ranking-name">{o.name}</span>
+                      <span>{o.total}</span>
+                      <span className="warlogs-cell-w">{o.wins}</span>
+                      <span className="warlogs-cell-l">{o.losses}</span>
+                      <span>{o.draws}</span>
+                      <span>{o.winRate}%</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>

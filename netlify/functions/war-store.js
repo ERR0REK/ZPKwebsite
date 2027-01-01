@@ -32,6 +32,7 @@ const {
   removeEntry,
 } = require("./_lib/blobStore");
 const { publish } = require("./_lib/ably");
+const { notifyDiscord } = require("./_lib/notify");
 
 const STORE_NAME = "zpk-war-logs";
 const LEGACY_KEY = "logs"; // stary pojedynczy klucz (migracja)
@@ -42,20 +43,53 @@ const MAX_ID_ATTEMPTS = 5;
 // Kanał Ably — powiadomienia o zmianach w War Logs.
 const ABLY_CHANNEL = "zpk-war-status";
 
-const publishUpdate = (action, logData) =>
-  publish(ABLY_CHANNEL, "update", {
+// Etykiety wyniku (RESULT_VALUES w src/utils/warLogImport.js) — na Discordzie
+// ma to czytać ludzkim słowem, nie "EASY_WIN".
+const RESULT_LABELS = {
+  WIN: "Zwycięstwo",
+  EASY_WIN: "Łatwe zwycięstwo",
+  LOSS: "Porażka",
+  DRAW: "Remis",
+};
+
+// Publikuje zmianę na kanale Ably (natychmiastowa aktualizacja otwartych kart)
+// ORAZ — przy dodaniu i edycji — na Discorda. Usunięcie milczy na Discordzie:
+// powód w _lib/notify.js. Obaj adaptery nigdy nie rzucają, więc awaria
+// któregokolwiek nie cofa zapisu w Blobs i nie zmienia odpowiedzi API.
+const publishUpdate = async (action, logData) => {
+  const title =
+    action === "added"
+      ? "NOWY RAPORT WOJENNY"
+      : action === "updated"
+      ? "ZAKTUALIZOWANO RAPORT"
+      : "USUNIĘTO RAPORT";
+
+  await publish(ABLY_CHANNEL, "update", {
     action, // 'added' | 'updated' | 'removed'
     name: logData?.opponent || logData?.name || "",
-    title:
-      action === "added"
-        ? "NOWY RAPORT WOJENNY"
-        : action === "updated"
-        ? "ZAKTUALIZOWANO RAPORT"
-        : "USUNIĘTO RAPORT",
+    title,
     message: logData?.opponent || "",
     severity: "info",
     timestamp: Date.now(),
   });
+
+  await notifyDiscord({
+    action,
+    section: "ZPK — War Logs",
+    title,
+    description: logData?.opponent
+      ? `Raport wojenny: **${logData.opponent}**`
+      : "Raport wojenny",
+    fields: [
+      {
+        name: "Wynik",
+        value: RESULT_LABELS[logData?.result] || logData?.result || "—",
+        inline: true,
+      },
+      { name: "Data", value: logData?.date || "—", inline: true },
+    ],
+  });
+};
 
 // Seed — dane startowe z kodu (puste — raporty tworzą admini)
 const warSeed = require("./_lib/warSeed.json");
